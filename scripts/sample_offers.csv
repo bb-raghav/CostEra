@@ -1,0 +1,10 @@
+id,productId,platform,price,available,isSampleData
+milk_blinkit,amul_taaza_1l,Blinkit,70,true,true
+milk_zepto,amul_taaza_1l,Zepto,67,true,true
+milk_instamart,amul_taaza_1l,Instamart,72,true,true
+salt_blinkit,tata_salt_1kg,Blinkit,28,true,true
+salt_zepto,tata_salt_1kg,Zepto,27,true,true
+atta_blinkit,aashirvaad_atta_5kg,Blinkit,310,true,true
+atta_zepto,aashirvaad_atta_5kg,Zepto,295,true,true
+rice_blinkit,demo_rice_5kg,Blinkit,450,true,true
+rice_zepto,demo_rice_5kg,Zepto,440,true,true
