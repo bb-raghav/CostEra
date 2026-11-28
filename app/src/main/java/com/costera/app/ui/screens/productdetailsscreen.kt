@@ -53,6 +53,13 @@ fun ProductDetailsScreen(
         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("PRODUCT DETAILS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Text(product.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            if (product.isSampleData) {
+                Text(
+                    "Sample catalog entry · offer data may be illustrative",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
+            }
             val details = listOf(product.brand, product.category, "${product.quantity} ${product.unit}")
                 .filter(String::isNotBlank)
             if (details.isNotEmpty()) {
