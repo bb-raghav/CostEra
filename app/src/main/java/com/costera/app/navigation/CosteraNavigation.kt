@@ -1,38 +1,203 @@
 package com.costera.app.navigation
 
-import androidx.compose.runtime.Composable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import androidx.navigation.navDeepLink
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.costera.app.data.FirestoreProduct
+import com.costera.app.data.ProductRepository
+import com.costera.app.domain.CartComparisonEngine
+import com.costera.app.domain.CartItem
+import com.costera.app.domain.ComparisonEngine
+import com.costera.app.domain.ComparisonResult
+import com.costera.app.model.Product
+import com.costera.app.ui.components.CosteraBottomBar
 import com.costera.app.ui.screens.*
+import com.costera.app.ui.theme.CosteraThemeMode
 
 @Composable
-fun CosteraNavigation() {
-
+fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraThemeMode) -> Unit) {
     val navController = rememberNavController()
+    val backStack = navController.currentBackStackEntryAsState()
+    val destinationRoute = backStack.value?.destination?.route
+    val currentRoute = when (destinationRoute) {
+        CosteraRoutes.PRODUCT_PATTERN -> CosteraRoutes.SEARCH
+        CosteraRoutes.ANALYSIS -> CosteraRoutes.COMPARISON
+        else -> destinationRoute
+    }
+    var selectedProduct by remember { mutableStateOf<FirestoreProduct?>(null) }
+    var offers by remember { mutableStateOf<List<Product>>(emptyList()) }
+    var offersByProduct by remember { mutableStateOf<Map<String, List<Product>>>(emptyMap()) }
+    var comparison by remember { mutableStateOf<ComparisonResult?>(null) }
+    var offersLoading by remember { mutableStateOf(false) }
+    var offersError by remember { mutableStateOf<String?>(null) }
+    var cart by remember { mutableStateOf<List<CartItem>>(emptyList()) }
+    var analysisProduct by remember { mutableStateOf<Product?>(null) }
+    var searchRequest by remember { mutableStateOf<String?>(null) }
+    val recentQueries = remember { mutableStateListOf<String>() }
+    val recentlyViewed = remember { mutableStateListOf<FirestoreProduct>() }
+    val repository = remember { runCatching { ProductRepository() }.getOrNull() }
+    val cartOffers = remember(offersByProduct) { offersByProduct.values.flatten().distinctBy { it.id to it.platform } }
+    val cartResults = remember(cart, cartOffers) {
+        runCatching {
+            if (cart.isEmpty()) emptyList()
+            else CartComparisonEngine.compareCarts(cart, cartOffers, emptyMap())
+        }.getOrDefault(emptyList())
+    }
 
-    NavHost(
-        navController = navController,
-        startDestination = "home"
-    ) {
-        composable("home") {
-            HomeScreen()
+    fun recordSearch(query: String) {
+        recentQueries.removeAll { it.equals(query, ignoreCase = true) }
+        recentQueries.add(0, query)
+        while (recentQueries.size > 6) recentQueries.removeAt(recentQueries.lastIndex)
+    }
+
+    fun navigateTab(route: String) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.startDestinationId) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
         }
+    }
 
-        composable("search") {
-            SearchScreen()
+    fun loadOffers(product: FirestoreProduct) {
+        selectedProduct = product
+        offers = offersByProduct[product.id].orEmpty()
+        comparison = ComparisonEngine.compareProducts(offers)
+        offersError = null
+        offersLoading = true
+        val repo = repository
+        if (repo == null) {
+            offersLoading = false
+            offersError = "Firebase is not configured for this build."
+            return
         }
-
-        composable("product_details") {
-            ProductDetailsScreen()
+        runCatching {
+            repo.getOffersForProduct(product.id, onSuccess = { found ->
+                offers = found
+                offersByProduct = offersByProduct + (product.id to found)
+                comparison = ComparisonEngine.compareProducts(found)
+                offersLoading = false
+            }, onError = { error ->
+                offersError = error.localizedMessage ?: "Could not load offers."
+                offersLoading = false
+            })
+        }.onFailure { error ->
+            offersError = error.localizedMessage ?: "Could not load offers."
+            offersLoading = false
         }
+    }
 
-        composable("comparison") {
-            ComparisonScreen()
-        }
+    fun openProduct(product: FirestoreProduct) {
+        recentlyViewed.removeAll { it.id == product.id }
+        recentlyViewed.add(0, product)
+        while (recentlyViewed.size > 6) recentlyViewed.removeAt(recentlyViewed.lastIndex)
+        loadOffers(product)
+        navController.navigate(CosteraRoutes.productDetails(product.id))
+    }
 
-        composable("cart") {
-            CartScreen()
+    Scaffold(bottomBar = {
+        CosteraBottomBar(currentRoute = currentRoute, onNavigate = ::navigateTab)
+    }) { padding ->
+        NavHost(
+            navController = navController,
+            startDestination = CosteraRoutes.HOME,
+            modifier = Modifier.padding(padding),
+            enterTransition = { fadeIn(tween(230)) + slideInHorizontally(tween(230)) { it / 28 } },
+            exitTransition = { fadeOut(tween(160)) + slideOutHorizontally(tween(160)) { -it / 32 } },
+            popEnterTransition = { fadeIn(tween(210)) + slideInHorizontally(tween(210)) { -it / 28 } },
+            popExitTransition = { fadeOut(tween(150)) + slideOutHorizontally(tween(150)) { it / 32 } }
+        ) {
+            composable(CosteraRoutes.HOME) {
+                HomeScreen(
+                    recentQueries = recentQueries,
+                    recentlyViewed = recentlyViewed,
+                    cartItemCount = cart.sumOf { it.quantity },
+                    onSearch = { query -> searchRequest = query; navigateTab(CosteraRoutes.SEARCH) },
+                    onScan = { navigateTab(CosteraRoutes.SCAN) },
+                    onCart = { navigateTab(CosteraRoutes.CART) },
+                    onAnalysis = { navController.navigate(CosteraRoutes.ANALYSIS) },
+                    onProductSelected = ::openProduct,
+                    onSettings = { navController.navigate(CosteraRoutes.SETTINGS) }
+                )
+            }
+            composable(CosteraRoutes.SEARCH) {
+                SearchScreen(
+                    initialQuery = searchRequest,
+                    recentQueries = recentQueries,
+                    onQueryRecorded = ::recordSearch,
+                    onProductSelected = ::openProduct
+                )
+            }
+            composable(
+                route = CosteraRoutes.PRODUCT_PATTERN,
+                arguments = listOf(navArgument("productId") { type = NavType.StringType }),
+                deepLinks = listOf(navDeepLink { uriPattern = "costera://product/{productId}" })
+            ) { entry ->
+                val routeProductId = entry.arguments?.getString("productId")
+                LaunchedEffect(routeProductId) {
+                    if (selectedProduct?.id != routeProductId && !routeProductId.isNullOrBlank()) {
+                        repository?.getProducts(
+                            onSuccess = { products -> products.firstOrNull { it.id == routeProductId }?.let { loadOffers(it) } },
+                            onError = { offersError = it.localizedMessage ?: "Product could not be loaded." }
+                        )
+                    }
+                }
+                ProductDetailsScreen(
+                    product = selectedProduct,
+                    offers = offers,
+                    isLoading = offersLoading,
+                    errorMessage = offersError,
+                    onCompare = { navigateTab(CosteraRoutes.COMPARISON) },
+                    onAddToCart = { chosen ->
+                        val existing = cart.firstOrNull { it.productId == chosen.id }
+                        cart = if (existing == null) cart + CartItem(chosen.id, 1) else cart
+                        navigateTab(CosteraRoutes.CART)
+                    },
+                    onAnalyze = { chosen -> analysisProduct = chosen; navController.navigate(CosteraRoutes.ANALYSIS) },
+                    onAlternatives = { product -> searchRequest = product.brand; navigateTab(CosteraRoutes.SEARCH) }
+                )
+            }
+            composable(CosteraRoutes.COMPARISON) {
+                ComparisonScreen(comparison, offersLoading, offersError)
+            }
+            composable(CosteraRoutes.CART) {
+                CartScreen(
+                    cart = cart,
+                    offers = cartOffers,
+                    results = cartResults,
+                    onQuantityChange = { id, quantity ->
+                        cart = if (quantity <= 0) cart.filterNot { it.productId == id }
+                        else cart.map { if (it.productId == id) it.copy(quantity = quantity) else it }
+                    },
+                    onRemove = { id -> cart = cart.filterNot { it.productId == id } },
+                    onSearch = { searchRequest = null; navigateTab(CosteraRoutes.SEARCH) },
+                    onCompareBasket = { navigateTab(CosteraRoutes.BASKET_COMPARISON) }
+                )
+            }
+            composable(CosteraRoutes.BASKET_COMPARISON) {
+                BasketComparisonScreen(cartResults, offersLoading, offersError)
+            }
+            composable(CosteraRoutes.SCAN) {
+                ScannerScreen(onManualSearch = { searchRequest = null; navigateTab(CosteraRoutes.SEARCH) })
+            }
+            composable(CosteraRoutes.ANALYSIS) {
+                PurchaseAnalysisScreen(analysisProduct) { searchRequest = null; navigateTab(CosteraRoutes.SEARCH) }
+            }
+            composable(CosteraRoutes.SETTINGS) {
+                SettingsScreen(themeMode = themeMode, onThemeModeChange = onThemeModeChange)
+            }
         }
     }
 }

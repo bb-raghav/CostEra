@@ -1,58 +1,94 @@
 package com.costera.app.ui.theme
 
-import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
-
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
-)
+import androidx.compose.ui.unit.dp
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    primary = CosteraLightPrimary,
+    onPrimary = CosteraLightOnPrimary,
+    primaryContainer = CosteraLightPrimaryContainer,
+    onPrimaryContainer = CosteraLightOnPrimaryContainer,
+    secondary = ColorTokens.lightSecondary,
+    onSecondary = CosteraLightOnPrimary,
+    secondaryContainer = CosteraLightSurfaceVariant,
+    onSecondaryContainer = CosteraLightTextPrimary,
+    tertiary = CosteraLightPrimary,
+    onTertiary = CosteraLightOnPrimary,
+    background = CosteraLightBackground,
+    onBackground = CosteraLightTextPrimary,
+    surface = CosteraLightSurface,
+    onSurface = CosteraLightTextPrimary,
+    surfaceVariant = CosteraLightSurfaceVariant,
+    onSurfaceVariant = CosteraLightTextSecondary,
+    outline = CosteraLightOutline,
+    outlineVariant = ColorTokens.lightOutlineVariant,
+    error = ColorTokens.lightError,
+    surfaceContainerLowest = ColorTokens.lightLowest,
+    surfaceContainerLow = ColorTokens.lightSurfaceLow,
+    surfaceContainer = ColorTokens.lightSurfaceContainer,
+    surfaceContainerHigh = ColorTokens.lightSurfaceHigh
 )
 
+private val DarkColorScheme = darkColorScheme(
+    primary = CosteraAqua,
+    onPrimary = CosteraGraphiteBackground,
+    primaryContainer = ColorTokens.darkPrimaryContainer,
+    onPrimaryContainer = ColorTokens.darkOnPrimaryContainer,
+    secondary = CosteraTextSecondary,
+    onSecondary = CosteraGraphiteBackground,
+    secondaryContainer = CosteraGraphiteHigher,
+    onSecondaryContainer = CosteraTextPrimary,
+    tertiary = CosteraAqua,
+    onTertiary = CosteraGraphiteBackground,
+    background = CosteraGraphiteBackground,
+    onBackground = CosteraTextPrimary,
+    surface = CosteraGraphiteSurface,
+    onSurface = CosteraTextPrimary,
+    surfaceVariant = CosteraGraphiteElevated,
+    onSurfaceVariant = CosteraTextSecondary,
+    outline = CosteraOutline,
+    outlineVariant = ColorTokens.darkOutlineVariant,
+    error = CosteraError,
+    surfaceContainerLowest = ColorTokens.darkLowest,
+    surfaceContainerLow = CosteraGraphiteSurface,
+    surfaceContainer = CosteraGraphiteElevated,
+    surfaceContainerHigh = CosteraGraphiteHigher
+)
+
+private val CosteraShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp)
+)
+
+private object ColorTokens {
+    val lightSecondary = androidx.compose.ui.graphics.Color(0xFF4C615C)
+    val lightOutlineVariant = androidx.compose.ui.graphics.Color(0xFFD2D6D1)
+    val lightError = androidx.compose.ui.graphics.Color(0xFFBA1A1A)
+    val lightLowest = androidx.compose.ui.graphics.Color(0xFFF0EFEA)
+    val lightSurfaceLow = androidx.compose.ui.graphics.Color(0xFFF8F7F3)
+    val lightSurfaceContainer = androidx.compose.ui.graphics.Color(0xFFF0EFEA)
+    val lightSurfaceHigh = androidx.compose.ui.graphics.Color(0xFFE7E8E3)
+    val darkPrimaryContainer = androidx.compose.ui.graphics.Color(0xFF16413B)
+    val darkOnPrimaryContainer = androidx.compose.ui.graphics.Color(0xFFD4FFF6)
+    val darkOutlineVariant = androidx.compose.ui.graphics.Color(0xFF353A3D)
+    val darkLowest = androidx.compose.ui.graphics.Color(0xFF0C0D0E)
+}
+
 @Composable
-fun CostEraTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
+fun CostEraTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
         typography = Typography,
+        shapes = CosteraShapes,
         content = content
     )
 }

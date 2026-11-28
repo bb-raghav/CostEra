@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.CostEra" parent="android:Theme.Material.NoActionBar" />
+    <style name="Theme.CostEra.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#101112</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_costera_mark</item>
+        <item name="postSplashScreenTheme">@style/Theme.CostEra</item>
+    </style>
+</resources>

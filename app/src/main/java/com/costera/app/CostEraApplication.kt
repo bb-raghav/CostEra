@@ -11,7 +11,10 @@ open class CostEraApplication : Application() {
     override fun onCreate() {
         super.onCreate()
 
-        FirebaseApp.initializeApp(this)
+        val firebaseApp = FirebaseApp.initializeApp(this)
+        if (firebaseApp == null) {
+            return
+        }
         installAppCheckProvider()
     }
 

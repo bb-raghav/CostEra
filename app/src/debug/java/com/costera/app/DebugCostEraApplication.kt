@@ -17,6 +17,11 @@ class DebugCostEraApplication : CostEraApplication() {
     override fun onCreate() {
         super.onCreate()
 
+        if (com.google.firebase.FirebaseApp.getApps(this).isEmpty()) {
+            Log.w("CostEraAppCheck", "Firebase is not configured; skipping App Check")
+            return
+        }
+
         FirebaseAppCheck.getInstance()
             .getAppCheckToken(false)
             .addOnSuccessListener {

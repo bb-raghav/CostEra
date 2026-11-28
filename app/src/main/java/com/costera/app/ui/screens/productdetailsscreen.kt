@@ -1,18 +1,120 @@
-
 package com.costera.app.ui.screens
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.costera.app.data.FirestoreProduct
+import com.costera.app.model.Product
+import com.costera.app.ui.components.CosteraPrimaryButton
+import com.costera.app.ui.components.CosteraSectionHeader
 
 @Composable
-fun ProductDetailsScreen() {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
+fun ProductDetailsScreen(
+    product: FirestoreProduct?,
+    offers: List<Product>,
+    isLoading: Boolean,
+    errorMessage: String?,
+    onCompare: () -> Unit,
+    onAddToCart: (Product) -> Unit,
+    onAnalyze: (Product) -> Unit,
+    onAlternatives: (FirestoreProduct) -> Unit
+) {
+    if (product == null) {
+        MessagePanel("Product unavailable", "Return to Search and select a catalog product.")
+        return
+    }
+
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Product Details")
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("PRODUCT DETAILS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(product.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            val details = listOf(product.brand, product.category, "${product.quantity} ${product.unit}")
+                .filter(String::isNotBlank)
+            if (details.isNotEmpty()) {
+                Text(details.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CosteraSectionHeader("Available offers", modifier = Modifier.weight(1f))
+            TextButton(onClick = { onAlternatives(product) }) { Text("Alternatives") }
+        }
+
+        when {
+            isLoading -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            errorMessage != null -> MessagePanel("Offers unavailable", errorMessage)
+            offers.isEmpty() -> MessagePanel("No offers found", "The catalog has no available offers for this product.")
+            else -> LazyColumn(
+                Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(offers, key = { "${it.platform}:${it.id}" }) { offer ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth().animateContentSize(tween(180)),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(15.dp),
+                            verticalArrangement = Arrangement.spacedBy(11.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(offer.platform, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text("${offer.quantity} ${offer.unit}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(currency(offer.price), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                CosteraPrimaryButton(onClick = { onAddToCart(offer) }, modifier = Modifier.weight(1f)) {
+                                    Text("Add to basket")
+                                }
+                                OutlinedButton(onClick = { onAnalyze(offer) }, modifier = Modifier.weight(1f)) {
+                                    Text("Assess price")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (offers.isNotEmpty() && !isLoading) {
+            OutlinedButton(onClick = onCompare, modifier = Modifier.fillMaxWidth()) {
+                Text("Compare all offers")
+            }
+        }
     }
 }
