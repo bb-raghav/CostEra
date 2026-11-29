@@ -10,6 +10,7 @@ object CosteraRoutes {
     const val COMPARISON = "comparison"
     const val CART = "cart"
     const val PRODUCT_PATTERN = "product/{productId}"
+    const val FOOD_PRODUCT_DETAILS = "food-product-details"
     const val ANALYSIS = "analysis"
     const val SETTINGS = "settings"
     const val BASKET_COMPARISON = "basket-comparison"

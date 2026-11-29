@@ -25,6 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.costera.app.ai.AdvisorEvidence
+import com.costera.app.ui.components.AdvisorAction
 import com.costera.app.domain.CartResult
 import com.costera.app.ui.components.CosteraInlineLabel
 import com.costera.app.ui.components.CosteraSectionHeader
@@ -46,7 +48,7 @@ fun BasketComparisonScreen(results: List<CartResult>, isLoading: Boolean, error:
             error != null -> MessagePanel("Basket comparison unavailable", error)
             results.isEmpty() -> MessagePanel("No basket totals yet", "Add catalog items with available offers to compare platform totals.")
             else -> {
-                val winner = results.firstOrNull { it.isComplete }
+                val winner = results.filter { it.isComplete }.minByOrNull { it.subtotal }
                 if (winner != null) {
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer,
@@ -54,9 +56,9 @@ fun BasketComparisonScreen(results: List<CartResult>, isLoading: Boolean, error:
                         shape = RoundedCornerShape(18.dp)
                     ) {
                         Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("LOWEST COMPLETE BASKET", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            Text("LOWEST LISTED BASKET SUBTOTAL", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                             Text(winner.platform, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            AnimatedContent(targetState = currency(winner.finalTotal), label = "bestBasketTotal") { amount ->
+                            AnimatedContent(targetState = currency(winner.subtotal), label = "bestBasketTotal") { amount ->
                                 Text(amount, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -67,6 +69,7 @@ fun BasketComparisonScreen(results: List<CartResult>, isLoading: Boolean, error:
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
+                    item { AdvisorAction(AdvisorEvidence.basket(results)) }
                     items(results, key = { it.platform }) { result ->
                         Card(
                             modifier = Modifier.fillMaxWidth().animateContentSize(tween(180)),
@@ -84,21 +87,19 @@ fun BasketComparisonScreen(results: List<CartResult>, isLoading: Boolean, error:
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    AnimatedContent(targetState = currency(result.finalTotal), label = "platformBasketTotal") { amount ->
+                                    AnimatedContent(targetState = currency(result.subtotal), label = "platformBasketTotal") { amount ->
                                         Text(amount, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                     }
                                 }
                                 androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                 CosteraInlineLabel("Subtotal", currency(result.subtotal))
-                                CosteraInlineLabel("Discount", currency(result.discount))
-                                CosteraInlineLabel("Delivery", currency(result.deliveryFee))
-                                CosteraInlineLabel("Platform fees", currency(result.platformFee))
+                                CosteraInlineLabel("Checkout fees and discounts", "Unavailable")
                             }
                         }
                     }
                 }
                 Text(
-                    "The connected catalog currently supplies item prices only; fee and coupon inputs default to zero.",
+                    "These subtotals exclude checkout fees and discounts. Final payable amounts are unavailable.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
