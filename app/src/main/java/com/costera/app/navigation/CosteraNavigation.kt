@@ -17,6 +17,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.costera.app.data.FirestoreProduct
+import com.costera.app.data.FoodProductLookup
 import com.costera.app.data.ProductRepository
 import com.costera.app.domain.CartComparisonEngine
 import com.costera.app.domain.CartItem
@@ -27,6 +28,7 @@ import com.costera.app.ui.components.CosteraBottomBar
 import com.costera.app.ui.screens.*
 import com.costera.app.ui.theme.CosteraThemeMode
 
+@androidx.camera.core.ExperimentalGetImage
 @Composable
 fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraThemeMode) -> Unit) {
     val navController = rememberNavController()
@@ -38,6 +40,7 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
         else -> destinationRoute
     }
     var selectedProduct by remember { mutableStateOf<FirestoreProduct?>(null) }
+    var scannedFoodProduct by remember { mutableStateOf<FoodProductLookup?>(null) }
     var offers by remember { mutableStateOf<List<Product>>(emptyList()) }
     var offersByProduct by remember { mutableStateOf<Map<String, List<Product>>>(emptyMap()) }
     var comparison by remember { mutableStateOf<ComparisonResult?>(null) }
@@ -169,8 +172,21 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
                     onAlternatives = { product -> searchRequest = product.brand; navigateTab(CosteraRoutes.SEARCH) }
                 )
             }
+            composable(CosteraRoutes.FOOD_PRODUCT_DETAILS) {
+                ProductDetailsScreen(
+                    product = null,
+                    offers = emptyList(),
+                    isLoading = false,
+                    errorMessage = null,
+                    onCompare = {},
+                    onAddToCart = {},
+                    onAnalyze = {},
+                    onAlternatives = {},
+                    foodProduct = scannedFoodProduct
+                )
+            }
             composable(CosteraRoutes.COMPARISON) {
-                ComparisonScreen(comparison, offersLoading, offersError)
+                ComparisonScreen(comparison, offersLoading, offersError, offers)
             }
             composable(CosteraRoutes.CART) {
                 CartScreen(
@@ -190,7 +206,19 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
                 BasketComparisonScreen(cartResults, offersLoading, offersError)
             }
             composable(CosteraRoutes.SCAN) {
-                ScannerScreen(onManualSearch = { searchRequest = null; navigateTab(CosteraRoutes.SEARCH) })
+                ScannerScreen(
+                    onManualSearch = { searchRequest = null; navigateTab(CosteraRoutes.SEARCH) },
+                    onBarcodeScanned = { result ->
+                        navController.currentBackStackEntry?.savedStateHandle?.apply {
+                            set("barcode_value", result.value)
+                            set("barcode_format", result.format.name)
+                        }
+                    },
+                    onProductFound = { foodProduct ->
+                        scannedFoodProduct = foodProduct
+                        navController.navigate(CosteraRoutes.FOOD_PRODUCT_DETAILS) { launchSingleTop = true }
+                    }
+                )
             }
             composable(CosteraRoutes.ANALYSIS) {
                 PurchaseAnalysisScreen(analysisProduct) { searchRequest = null; navigateTab(CosteraRoutes.SEARCH) }

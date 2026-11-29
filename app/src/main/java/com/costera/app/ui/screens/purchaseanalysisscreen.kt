@@ -25,6 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.costera.app.ai.AdvisorEvidence
+import com.costera.app.ui.components.AdvisorAction
 import com.costera.app.domain.PurchaseWorthinessCalculator
 import com.costera.app.domain.PurchaseWorthinessResult
 import com.costera.app.model.Product
@@ -126,6 +128,7 @@ fun PurchaseAnalysisScreen(product: Product?, onChooseProduct: () -> Unit) {
                                 fontWeight = FontWeight.Bold
                             )
                             Text(assessment.reason)
+                            AdvisorAction(AdvisorEvidence.purchase(assessment))
                             assessment.savings?.let {
                                 Text("Difference from reference: ${currency(kotlin.math.abs(it))}")
                             }

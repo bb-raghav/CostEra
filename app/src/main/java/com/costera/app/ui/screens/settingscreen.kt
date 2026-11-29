@@ -1,5 +1,11 @@
 package com.costera.app.ui.screens
 
+import android.content.pm.ApplicationInfo
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.costera.app.ai.GeminiGateway
+import com.costera.app.ai.FirebaseInference
+import com.costera.app.ui.components.AIAction
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -30,7 +36,7 @@ fun SettingsScreen(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTheme
     val context = LocalContext.current
     val versionName = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "—"
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 18.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -83,6 +89,12 @@ fun SettingsScreen(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTheme
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 CosteraLogo(compact = true)
+                Text("On-device product interpretation", style = MaterialTheme.typography.titleSmall)
+                AIAction("Check model availability", Unit) { FirebaseInference.localStatus() }
+                AIAction("Download model if available", Unit) { FirebaseInference.prepareLocalModel() }
+                if ((context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                    AIAction("Test Gemini connection", Unit) { GeminiGateway.connectivity() }
+                }
                 Text("Shopping intelligence for clearer purchase decisions.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Version $versionName", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

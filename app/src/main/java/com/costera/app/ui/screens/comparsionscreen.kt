@@ -25,12 +25,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.costera.app.ai.AdvisorEvidence
+import com.costera.app.ui.components.AdvisorAction
 import com.costera.app.domain.ComparisonResult
 import com.costera.app.domain.PriceCalculator
 import com.costera.app.ui.components.CosteraSectionHeader
 
 @Composable
-fun ComparisonScreen(result: ComparisonResult?, loading: Boolean, message: String?) {
+fun ComparisonScreen(result: ComparisonResult?, loading: Boolean, message: String?, allOffers: List<com.costera.app.model.Product> = result?.sortedProducts.orEmpty()) {
     Column(
         Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -61,7 +63,9 @@ fun ComparisonScreen(result: ComparisonResult?, loading: Boolean, message: Strin
                         ) { amount ->
                             Text(amount, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                         }
-                        Text("Checkout fees are not included because fee data isn’t available.", style = MaterialTheme.typography.bodySmall)
+                        Text("Listed price only · final payable unavailable", style = MaterialTheme.typography.bodySmall)
+                        Text("Delivery, handling and platform fees were not supplied; they are not assumed to be free.", style = MaterialTheme.typography.bodySmall)
+                        Text("Highest-to-lowest listed-price difference: ${currency(result.savings)}", style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Text(
@@ -69,11 +73,18 @@ fun ComparisonScreen(result: ComparisonResult?, loading: Boolean, message: Strin
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                val recommendation = com.costera.app.domain.ProductComparisonRecommendationBuilder.from(result, allOffers)
+                val bestUnitOffer = recommendation.bestUnitPriceOffer
+                bestUnitOffer?.let {
+                    Text("Best unit price: ${it.platform} · ${currency(PriceCalculator.calculateStandardUnitPrice(it))} per ${standardUnit(it.unit)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+                Text("MRP, discounts, delivery estimates and offline prices are unavailable in the current offer data.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 CosteraSectionHeader("Available listings")
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
+                    item { AdvisorAction(AdvisorEvidence.listed(result, recommendation)) }
                     items(result.sortedProducts, key = { "${it.platform}:${it.id}" }) { offer ->
                         val unitPrice = runCatching { PriceCalculator.calculateStandardUnitPrice(offer) }.getOrNull()
                         val isLowest = offer == result.cheapestProduct
@@ -94,9 +105,10 @@ fun ComparisonScreen(result: ComparisonResult?, loading: Boolean, message: Strin
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
                                     Text(offer.platform, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                    Text("${offer.quantity} ${offer.unit}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("${offer.name} · ${offer.brand}", style = MaterialTheme.typography.bodySmall)
+                                    Text("Pack: ${offer.quantity} ${offer.unit}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     if (unitPrice != null) {
                                         Text(
                                             "${currency(unitPrice)} per ${standardUnit(offer.unit)}",
@@ -105,7 +117,11 @@ fun ComparisonScreen(result: ComparisonResult?, loading: Boolean, message: Strin
                                         )
                                     }
                                 }
-                                Text(currency(offer.price), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("Listed", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(currency(offer.price), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text("Final total unavailable", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
                     }

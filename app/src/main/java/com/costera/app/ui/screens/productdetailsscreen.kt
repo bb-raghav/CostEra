@@ -2,6 +2,10 @@ package com.costera.app.ui.screens
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.costera.app.domain.ProductIdentity
+import com.costera.app.ui.components.ProductIntelligenceActions
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.costera.app.data.FirestoreProduct
+import com.costera.app.data.FoodProductLookup
+import com.costera.app.ui.components.OpenFoodFactsProductContent
 import com.costera.app.model.Product
 import com.costera.app.ui.components.CosteraPrimaryButton
 import com.costera.app.ui.components.CosteraSectionHeader
@@ -39,8 +45,27 @@ fun ProductDetailsScreen(
     onCompare: () -> Unit,
     onAddToCart: (Product) -> Unit,
     onAnalyze: (Product) -> Unit,
-    onAlternatives: (FirestoreProduct) -> Unit
+    onAlternatives: (FirestoreProduct) -> Unit,
+    foodProduct: FoodProductLookup? = null
 ) {
+    if (foodProduct != null) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("PRODUCT DETAILS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            OpenFoodFactsProductContent(foodProduct, incomplete = !foodProduct.hasCoreIdentity)
+            if (foodProduct.hasCoreIdentity) {
+                ProductIntelligenceActions(
+                    ProductIdentity(
+                        name = foodProduct.productName?.takeIf(String::isNotBlank) ?: foodProduct.genericName.orEmpty(),
+                        brand = foodProduct.brand, variant = foodProduct.variant,
+                        packSize = foodProduct.quantity, barcode = foodProduct.barcode
+                    ),
+                    foodProduct.category.name.replace('_', ' ')
+                )
+            }
+            Text("Price comparison is unavailable for this catalog record.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
     if (product == null) {
         MessagePanel("Product unavailable", "Return to Search and select a catalog product.")
         return
@@ -66,6 +91,11 @@ fun ProductDetailsScreen(
                 Text(details.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+
+        ProductIntelligenceActions(
+            ProductIdentity(product.name, brand = product.brand, quantity = product.quantity, unit = product.unit),
+            product.category
+        )
 
         Row(
             Modifier.fillMaxWidth(),
