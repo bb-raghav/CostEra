@@ -46,7 +46,8 @@ fun ProductDetailsScreen(
     onAddToCart: (Product) -> Unit,
     onAnalyze: (Product) -> Unit,
     onAlternatives: (FirestoreProduct) -> Unit,
-    foodProduct: FoodProductLookup? = null
+    foodProduct: FoodProductLookup? = null,
+    onSearchRetailers: ((FoodProductLookup) -> Unit)? = null
 ) {
     if (foodProduct != null) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -62,7 +63,15 @@ fun ProductDetailsScreen(
                     foodProduct.category.name.replace('_', ' ')
                 )
             }
-            Text("Price comparison is unavailable for this catalog record.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Retailer prices are not part of the Open Facts catalog record.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (foodProduct.hasCoreIdentity && onSearchRetailers != null) {
+                CosteraPrimaryButton(
+                    onClick = { onSearchRetailers(foodProduct) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Search retailer offers")
+                }
+            }
         }
         return
     }

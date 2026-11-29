@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "498563247699",
+    "project_id": "costera-898c1",
+    "storage_bucket": "costera-898c1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:498563247699:android:da8f45683262accc7020a6",
+        "android_client_info": {
+          "package_name": "com.costera.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAOPmvA2ISrtSCkLSiiYN_DyGiNGZVaWfE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

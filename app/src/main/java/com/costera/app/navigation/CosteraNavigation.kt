@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.costera.app.ui.components.DeliveryAreaPicker
+import com.costera.app.ui.components.SavedDeliveryArea
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
@@ -24,6 +27,7 @@ import com.costera.app.domain.CartItem
 import com.costera.app.domain.ComparisonEngine
 import com.costera.app.domain.ComparisonResult
 import com.costera.app.model.Product
+import com.costera.app.model.RetailerOfferIdentity
 import com.costera.app.ui.components.CosteraBottomBar
 import com.costera.app.ui.screens.*
 import com.costera.app.ui.theme.CosteraThemeMode
@@ -32,6 +36,17 @@ import com.costera.app.ui.theme.CosteraThemeMode
 @Composable
 fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraThemeMode) -> Unit) {
     val navController = rememberNavController()
+    val context = LocalContext.current
+    val locationPrefs = remember { context.getSharedPreferences("costera_delivery_location", android.content.Context.MODE_PRIVATE) }
+    var selectedDeliveryArea by remember {
+        mutableStateOf(
+            locationPrefs.getString("label", null)?.let { label ->
+                val lat = locationPrefs.getString("latitude", null)?.toDoubleOrNull()
+                val lon = locationPrefs.getString("longitude", null)?.toDoubleOrNull()
+                if (lat != null && lon != null) SavedDeliveryArea(label, lat, lon) else null
+            }
+        )
+    }
     val backStack = navController.currentBackStackEntryAsState()
     val destinationRoute = backStack.value?.destination?.route
     val currentRoute = when (destinationRoute) {
@@ -49,6 +64,7 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
     var cart by remember { mutableStateOf<List<CartItem>>(emptyList()) }
     var analysisProduct by remember { mutableStateOf<Product?>(null) }
     var searchRequest by remember { mutableStateOf<String?>(null) }
+    var searchRequestIdentity by remember { mutableStateOf<RetailerOfferIdentity?>(null) }
     val recentQueries = remember { mutableStateListOf<String>() }
     val recentlyViewed = remember { mutableStateListOf<FirestoreProduct>() }
     val repository = remember { runCatching { ProductRepository() }.getOrNull() }
@@ -110,9 +126,19 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
         navController.navigate(CosteraRoutes.productDetails(product.id))
     }
 
-    Scaffold(bottomBar = {
-        CosteraBottomBar(currentRoute = currentRoute, onNavigate = ::navigateTab)
-    }) { padding ->
+    Scaffold(
+        topBar = {
+            DeliveryAreaPicker(selectedArea = selectedDeliveryArea) { area ->
+                selectedDeliveryArea = area
+                locationPrefs.edit()
+                    .putString("label", area.label)
+                    .putString("latitude", area.latitude.toString())
+                    .putString("longitude", area.longitude.toString())
+                    .apply()
+            }
+        },
+        bottomBar = { CosteraBottomBar(currentRoute = currentRoute, onNavigate = ::navigateTab) }
+    ) { padding ->
         NavHost(
             navController = navController,
             startDestination = CosteraRoutes.HOME,
@@ -127,7 +153,7 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
                     recentQueries = recentQueries,
                     recentlyViewed = recentlyViewed,
                     cartItemCount = cart.sumOf { it.quantity },
-                    onSearch = { query -> searchRequest = query; navigateTab(CosteraRoutes.SEARCH) },
+                    onSearch = { query -> searchRequest = query; searchRequestIdentity = null; navigateTab(CosteraRoutes.SEARCH) },
                     onScan = { navigateTab(CosteraRoutes.SCAN) },
                     onCart = { navigateTab(CosteraRoutes.CART) },
                     onAnalysis = { navController.navigate(CosteraRoutes.ANALYSIS) },
@@ -140,7 +166,11 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
                     initialQuery = searchRequest,
                     recentQueries = recentQueries,
                     onQueryRecorded = ::recordSearch,
-                    onProductSelected = ::openProduct
+                    onProductSelected = ::openProduct,
+                    initialProductIdentity = searchRequestIdentity,
+                    deliveryLatitude = selectedDeliveryArea?.latitude,
+                    deliveryLongitude = selectedDeliveryArea?.longitude,
+                    deliveryAreaLabel = selectedDeliveryArea?.label
                 )
             }
             composable(
@@ -182,7 +212,27 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
                     onAddToCart = {},
                     onAnalyze = {},
                     onAlternatives = {},
-                    foodProduct = scannedFoodProduct
+                    foodProduct = scannedFoodProduct,
+                    onSearchRetailers = { foodProduct ->
+                        val productName = foodProduct.productName?.takeIf(String::isNotBlank)
+                            ?: foodProduct.genericName.orEmpty()
+                        searchRequest = listOfNotNull(
+                            foodProduct.brand,
+                            productName,
+                            foodProduct.variant,
+                            foodProduct.quantity
+                        ).filter(String::isNotBlank).joinToString(" ")
+                        searchRequestIdentity = RetailerOfferIdentity(
+                            sourceProductId = null,
+                            name = productName,
+                            brand = foodProduct.brand,
+                            variant = foodProduct.variant,
+                            category = foodProduct.category.name,
+                            packSizeDescription = foodProduct.quantity,
+                            barcode = foodProduct.barcode
+                        )
+                        navigateTab(CosteraRoutes.SEARCH)
+                    }
                 )
             }
             composable(CosteraRoutes.COMPARISON) {
@@ -198,7 +248,7 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
                         else cart.map { if (it.productId == id) it.copy(quantity = quantity) else it }
                     },
                     onRemove = { id -> cart = cart.filterNot { it.productId == id } },
-                    onSearch = { searchRequest = null; navigateTab(CosteraRoutes.SEARCH) },
+                    onSearch = { searchRequest = null; searchRequestIdentity = null; navigateTab(CosteraRoutes.SEARCH) },
                     onCompareBasket = { navigateTab(CosteraRoutes.BASKET_COMPARISON) }
                 )
             }
@@ -207,7 +257,7 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
             }
             composable(CosteraRoutes.SCAN) {
                 ScannerScreen(
-                    onManualSearch = { searchRequest = null; navigateTab(CosteraRoutes.SEARCH) },
+                    onManualSearch = { searchRequest = null; searchRequestIdentity = null; navigateTab(CosteraRoutes.SEARCH) },
                     onBarcodeScanned = { result ->
                         navController.currentBackStackEntry?.savedStateHandle?.apply {
                             set("barcode_value", result.value)
@@ -221,7 +271,7 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
                 )
             }
             composable(CosteraRoutes.ANALYSIS) {
-                PurchaseAnalysisScreen(analysisProduct) { searchRequest = null; navigateTab(CosteraRoutes.SEARCH) }
+                PurchaseAnalysisScreen(analysisProduct) { searchRequest = null; searchRequestIdentity = null; navigateTab(CosteraRoutes.SEARCH) }
             }
             composable(CosteraRoutes.SETTINGS) {
                 SettingsScreen(themeMode = themeMode, onThemeModeChange = onThemeModeChange)
