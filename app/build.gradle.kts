@@ -9,6 +9,8 @@ if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
 
+val quickCommerceWorkerUrl = providers.gradleProperty("COSTERA_WORKER_URL").orElse("").get()
+
 android {
     namespace = "com.costera.app"
     compileSdk {
@@ -21,6 +23,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "QUICKCOMMERCE_WORKER_URL", "\"$quickCommerceWorkerUrl\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -39,6 +42,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

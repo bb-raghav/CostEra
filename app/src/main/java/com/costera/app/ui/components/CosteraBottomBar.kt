@@ -4,7 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
@@ -22,24 +22,32 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.costera.app.navigation.CosteraRoutes
+import com.costera.app.ui.theme.CosteraAqua
+import com.costera.app.ui.theme.CosteraGraphiteHigher
+import com.costera.app.ui.theme.CosteraGraphiteSurface
+import com.costera.app.ui.theme.CosteraTextSecondary
 
 private data class BottomNavItem(val label: String, val icon: ImageVector, val route: String)
 
 @Composable
-fun CosteraBottomBar(currentRoute: String?, onNavigate: (String) -> Unit) {
+fun CosteraBottomBar(
+    currentRoute: String?,
+    onNavigate: (String) -> Unit,
+    darkStyle: Boolean = false,
+) {
     val items = listOf(
         BottomNavItem("Home", Icons.Default.Home, CosteraRoutes.HOME),
         BottomNavItem("Search", Icons.Default.Search, CosteraRoutes.SEARCH),
         BottomNavItem("Scan", Icons.Default.QrCodeScanner, CosteraRoutes.SCAN),
-        BottomNavItem("Compare", Icons.Default.CompareArrows, CosteraRoutes.COMPARISON),
+        BottomNavItem("Compare", Icons.AutoMirrored.Filled.CompareArrows, CosteraRoutes.COMPARISON),
         BottomNavItem("Cart", Icons.Default.ShoppingCart, CosteraRoutes.CART)
     )
     NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = if (darkStyle) CosteraGraphiteSurface else MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp
     ) {
-        items.forEach { item ->
-            val selected = currentRoute == item.route
+        items.forEach { (label, icon, route) ->
+            val selected = currentRoute == route
             val scale by animateFloatAsState(
                 targetValue = if (selected) 1.08f else 1f,
                 animationSpec = tween(durationMillis = 150),
@@ -47,25 +55,25 @@ fun CosteraBottomBar(currentRoute: String?, onNavigate: (String) -> Unit) {
             )
             NavigationBarItem(
                 selected = selected,
-                onClick = { onNavigate(item.route) },
+                onClick = { onNavigate(route) },
                 icon = {
                     Icon(
-                        item.icon,
-                        contentDescription = item.label,
+                        icon,
+                        contentDescription = label,
                         modifier = Modifier.size(22.dp).graphicsLayer {
                             scaleX = scale
                             scaleY = scale
                         }
                     )
                 },
-                label = { Text(item.label) },
+                label = { Text(label) },
                 alwaysShowLabel = true,
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    indicatorColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    selectedIconColor = if (darkStyle) CosteraAqua else MaterialTheme.colorScheme.primary,
+                    selectedTextColor = if (darkStyle) CosteraAqua else MaterialTheme.colorScheme.primary,
+                    unselectedIconColor = if (darkStyle) CosteraTextSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = if (darkStyle) CosteraTextSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    indicatorColor = if (darkStyle) CosteraGraphiteHigher else MaterialTheme.colorScheme.surfaceContainerHigh
                 )
             )
         }

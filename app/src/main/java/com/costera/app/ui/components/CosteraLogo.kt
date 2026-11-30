@@ -17,7 +17,11 @@ import androidx.compose.ui.unit.sp
 import com.costera.app.R
 
 @Composable
-fun CosteraLogo(modifier: Modifier = Modifier, compact: Boolean = false) {
+fun CosteraLogo(
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    showTagline: Boolean = compact
+) {
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(if (compact) 9.dp else 12.dp),
@@ -36,7 +40,7 @@ fun CosteraLogo(modifier: Modifier = Modifier, compact: Boolean = false) {
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.1.sp
             )
-            if (compact) {
+            if (showTagline) {
                 Text(
                     "Buy smarter. See the bigger picture.",
                     style = MaterialTheme.typography.labelSmall,

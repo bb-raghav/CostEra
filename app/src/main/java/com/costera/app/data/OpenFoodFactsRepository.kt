@@ -82,7 +82,7 @@ class OpenFoodFactsRepository(
         if (normalized.length !in setOf(8, 12, 13, 14) || !normalized.all(Char::isDigit)) return ProductLookupResult.InvalidBarcode
         if (isRateLimited()) return ProductLookupResult.ApiError(429, "Open Facts request limit reached. Please wait before scanning again.")
         val encoded = URLEncoder.encode(normalized, Charsets.UTF_8.name())
-        val fields = "code,product_type,product_name,abbreviated_product_name,generic_name,brands,quantity,product_quantity,product_quantity_unit,categories,categories_tags,image_front_url,ingredients_text,countries"
+        val fields = "code,product_type,product_name,abbreviated_product_name,generic_name,brands,quantity,product_quantity,product_quantity_unit,product_variant,categories,categories_tags,image_front_url,ingredients_text,countries"
         val response = try {
             transport.get("$baseUrl/api/v3/product/$encoded?product_type=all&fields=$fields", userAgent)
         } catch (error: IOException) {
