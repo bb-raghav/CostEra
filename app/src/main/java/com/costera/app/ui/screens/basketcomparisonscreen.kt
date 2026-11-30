@@ -61,6 +61,19 @@ fun BasketComparisonScreen(results: List<CartResult>, isLoading: Boolean, error:
                             AnimatedContent(targetState = currency(winner.subtotal), label = "bestBasketTotal") { amount ->
                                 Text(amount, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                             }
+                            val runnerUp = results.filter { it.isComplete && it.platform != winner.platform }
+                                .minByOrNull(CartResult::subtotal)
+                            if (runnerUp != null) {
+                                val difference = (runnerUp.subtotal - winner.subtotal).coerceAtLeast(0.0)
+                                Text(
+                                    if (difference > 0.0) {
+                                        "${currency(difference)} lower listed subtotal than ${runnerUp.platform}; fees are not included."
+                                    } else {
+                                        "Same listed subtotal as ${runnerUp.platform}; fees are not included."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
                         }
                     }
                 }

@@ -3,15 +3,15 @@ package com.costera.app.domain
 import com.costera.app.model.RetailerOffer
 
 /**
- * Only verified final payable amounts are price-ranked. Offers with unknown
- * fees remain visible after verified totals, preserving their source order.
+ * Exact product groups are ordered by listed price. Payable totals remain a
+ * separate calculation and are only valid when all fee fields are known.
  */
 object RetailerOfferRanking {
     fun rankOffers(offers: List<RetailerOffer>): List<RetailerOffer> =
         offers.withIndex()
             .sortedWith(
                 compareBy<IndexedValue<RetailerOffer>>(
-                    { RetailerOfferCostCalculator.verifiedFinalPayable(it.value) ?: Double.POSITIVE_INFINITY },
+                    { it.value.sellingPrice ?: Double.POSITIVE_INFINITY },
                     { it.index }
                 )
             )
@@ -22,7 +22,7 @@ object RetailerOfferRanking {
             .withIndex()
             .sortedWith(
                 compareBy<IndexedValue<List<RetailerOffer>>>(
-                    { group -> group.value.mapNotNull(RetailerOfferCostCalculator::verifiedFinalPayable).minOrNull() ?: Double.POSITIVE_INFINITY },
+                    { group -> group.value.mapNotNull { it.sellingPrice }.minOrNull() ?: Double.POSITIVE_INFINITY },
                     { it.index }
                 )
             )

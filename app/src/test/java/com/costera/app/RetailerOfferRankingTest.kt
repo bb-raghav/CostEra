@@ -8,16 +8,16 @@ import org.junit.Test
 
 class RetailerOfferRankingTest {
     @Test
-    fun ranksVerifiedPayableAmountsBeforeOffersWithUnknownFees() {
+    fun ranksByListedPriceWithoutAssumingUnknownFeesAreZero() {
         val offers = listOf(
-            offer("Unknown total", listed = 5.0, feesKnown = false),
-            offer("Higher total", listed = 90.0, feesKnown = true, delivery = 10.0),
-            offer("Lower total", listed = 80.0, feesKnown = true, delivery = 2.0)
+            offer("Lowest listed", listed = 5.0, feesKnown = false),
+            offer("Higher listed", listed = 90.0, feesKnown = true, delivery = 10.0),
+            offer("Middle listed", listed = 80.0, feesKnown = true, delivery = 2.0)
         )
 
         val ranked = RetailerOfferRanking.rankOffers(offers)
 
-        assertEquals(listOf("Lower total", "Higher total", "Unknown total"), ranked.map { it.retailerName })
+        assertEquals(listOf("Lowest listed", "Middle listed", "Higher listed"), ranked.map { it.retailerName })
     }
 
     private fun offer(

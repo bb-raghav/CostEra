@@ -3,6 +3,7 @@ package com.costera.app
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performClick
@@ -27,20 +28,28 @@ class CosteraNavigationUiTest {
                 HomeScreen(
                     recentQueries = listOf("tea"),
                     recentlyViewed = emptyList(),
+                    catalogProducts = emptyList(),
+                    recentRetailerOffers = emptyList(),
+                    scannedProduct = null,
                     cartItemCount = 0,
+                    deliveryArea = null,
+                    deliveryLocationLoading = false,
+                    onDeliveryAreaSelected = {},
                     onSearch = { requestedQuery = it },
+                    onOpenCatalogue = {},
                     onScan = {},
                     onCart = {},
                     onAnalysis = {},
                     onProductSelected = {},
+                    onOfferSelected = {},
                     onSettings = {}
                 )
             }
         }
-        composeRule.onNodeWithText("Make every purchase count.").assertExists()
+        composeRule.onNodeWithText("COMPARE MORE.\nSPEND LESS.").assertExists()
         composeRule.onNodeWithText("Recent searches").assertExists()
-        composeRule.onNodeWithText("Search products or brands").performTextInput("tea")
-        composeRule.onNodeWithText("Search catalog").performClick()
+        composeRule.onNodeWithText("Search milk, atta or your favourite brand").performTextInput("tea")
+        composeRule.onNodeWithContentDescription("Open product search").performClick()
         composeRule.runOnIdle { assertEquals("tea", requestedQuery) }
     }
 

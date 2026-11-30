@@ -35,6 +35,7 @@ import com.costera.app.data.FoodProductLookup
 import com.costera.app.ui.components.OpenFoodFactsProductContent
 import com.costera.app.data.OpenFoodFactsRepository
 import com.costera.app.data.ProductLookupResult
+import com.costera.app.ui.theme.CosteraRecoveredVisuals
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.google.mlkit.vision.barcode.BarcodeScanner
@@ -85,7 +86,8 @@ fun ScannerScreen(
         LifecycleCameraController(context).apply { cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA }
     }
 
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    CosteraRecoveredVisuals {
+        Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("Scan a product", style = MaterialTheme.typography.headlineSmall)
             Text("Center a retail barcode in the frame.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -145,10 +147,11 @@ fun ScannerScreen(
                 Text(scanError ?: "Supports EAN-13, EAN-8, UPC-A, UPC-E and QR codes.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        }
     }
 
     DisposableEffect(hasPermission, lifecycleOwner, scanResult) {
-        if (hasPermission) {
+        if (hasPermission && scanResult == null) {
             val executor = Executors.newSingleThreadExecutor()
             val options = BarcodeScannerOptions.Builder().setBarcodeFormats(
                 Barcode.FORMAT_EAN_13,

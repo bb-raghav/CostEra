@@ -105,6 +105,7 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
     var offersLoading by remember { mutableStateOf(false) }
     var offersError by remember { mutableStateOf<String?>(null) }
     var cart by remember { mutableStateOf<List<CartItem>>(emptyList()) }
+    var retailerCartProducts by remember { mutableStateOf<List<Product>>(emptyList()) }
     var analysisProduct by remember { mutableStateOf<Product?>(null) }
     var searchRequest by remember { mutableStateOf<String?>(null) }
     var searchRequestIdentity by remember { mutableStateOf<RetailerOfferIdentity?>(null) }
@@ -184,7 +185,9 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
         }
     }
 
-    val cartOffers = remember(offersByProduct) { offersByProduct.values.flatten().distinctBy { it.id to it.platform } }
+    val cartOffers = remember(offersByProduct, retailerCartProducts) {
+        (offersByProduct.values.flatten() + retailerCartProducts).distinctBy { it.id to it.platform }
+    }
     val cartResults = remember(cart, cartOffers) {
         runCatching {
             if (cart.isEmpty()) emptyList()
@@ -246,7 +249,9 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
         recentlyViewed.add(0, product)
         while (recentlyViewed.size > 6) recentlyViewed.removeAt(recentlyViewed.lastIndex)
         loadOffers(product)
-        navController.navigate(CosteraRoutes.productDetails(product.id))
+        navController.navigate(CosteraRoutes.productDetails(product.id)) {
+            launchSingleTop = true
+        }
     }
 
     Scaffold(
@@ -297,12 +302,13 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
                     recentlyViewed = recentlyViewed,
                     catalogProducts = catalogProducts,
                     recentRetailerOffers = recentRetailerOffers,
-                    scannedProduct = scannedFoodProduct,
                     cartItemCount = cart.sumOf { it.quantity },
                     deliveryArea = selectedDeliveryArea,
                     deliveryLocationLoading = !deliveryLocationInitialized,
                     onDeliveryAreaSelected = ::selectDeliveryArea,
-                    onOpenCatalogue = { category -> navController.navigate(CosteraRoutes.catalogue(category)) },
+                    onOpenCatalogue = { category ->
+                        navController.navigate(CosteraRoutes.catalogue(category)) { launchSingleTop = true }
+                    },
                     onSearch = { query ->
                         searchRequest = query
                         searchRequestIdentity = null
@@ -311,7 +317,7 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
                     },
                     onScan = { navigateTab(CosteraRoutes.SCAN) },
                     onCart = { navigateTab(CosteraRoutes.CART) },
-                    onAnalysis = { navController.navigate(CosteraRoutes.ANALYSIS) },
+                    onAnalysis = { navController.navigate(CosteraRoutes.ANALYSIS) { launchSingleTop = true } },
                     onProductSelected = ::openProduct,
                     onOfferSelected = { offer ->
                         searchRequest = offer.identity.name
@@ -319,7 +325,7 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
                         searchRequestShouldDiscover = false
                         navigateTab(CosteraRoutes.SEARCH)
                     },
-                    onSettings = { navController.navigate(CosteraRoutes.SETTINGS) }
+                    onSettings = { navController.navigate(CosteraRoutes.SETTINGS) { launchSingleTop = true } }
                 )
             }
             composable(CosteraRoutes.CATALOGUE, arguments = listOf(
@@ -377,6 +383,17 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
                     onRetailerOffersChanged = { offers ->
                         recentRetailerOffers = offers
                     },
+                    onAddToBasket = { group ->
+                        val mapped = com.costera.app.domain.RetailerOfferCartMapper.toProducts(group)
+                        if (mapped.isNotEmpty()) {
+                            val productId = com.costera.app.domain.RetailerOfferCartMapper.cartProductId(group.identity)
+                            val existing = cart.firstOrNull { it.productId == productId }
+                            cart = if (existing == null) cart + CartItem(productId, 1)
+                            else cart.map { if (it.productId == productId) it.copy(quantity = it.quantity + 1) else it }
+                            retailerCartProducts = (retailerCartProducts.filterNot { it.id == productId } + mapped)
+                            navigateTab(CosteraRoutes.CART)
+                        }
+                    },
                     deliveryArea = selectedDeliveryArea,
                     deliveryLocationInitialized = deliveryLocationInitialized,
                     onDeliveryAreaSelected = ::selectDeliveryArea
@@ -407,10 +424,18 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
                         cart = if (existing == null) cart + CartItem(chosen.id, 1) else cart
                         navigateTab(CosteraRoutes.CART)
                     },
-                    onAnalyze = { chosen -> analysisProduct = chosen; navController.navigate(CosteraRoutes.ANALYSIS) },
+                    onAnalyze = { chosen ->
+                        analysisProduct = chosen
+                        navController.navigate(CosteraRoutes.ANALYSIS) { launchSingleTop = true }
+                    },
                     onAlternatives = { product -> searchRequest = product.brand; navigateTab(CosteraRoutes.SEARCH) },
                     onCompareOnline = { product ->
-                        searchRequest = listOfNotNull(product.brand, product.name, product.variant, "${product.quantity} ${product.unit}".takeIf { product.quantity > 0.0 && product.unit.isNotBlank() }).joinToString(" ")
+                        searchRequest = com.costera.app.domain.RetailerSearchQueryBuilder.build(
+                            name = product.name,
+                            brand = product.brand,
+                            variant = product.variant,
+                            packSize = product.packSizeDescription ?: "${product.quantity} ${product.unit}".takeIf { product.quantity > 0.0 && product.unit.isNotBlank() }
+                        )
                         searchRequestIdentity = RetailerOfferIdentity(
                             sourceProductId = product.sourceProductId ?: product.id,
                             name = product.name,
@@ -442,12 +467,17 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
                         searchRequestShouldDiscover = false
                         val productName = foodProduct.productName?.takeIf(String::isNotBlank)
                             ?: foodProduct.genericName.orEmpty()
-                        searchRequest = listOfNotNull(
-                            foodProduct.brand,
-                            productName,
-                            foodProduct.variant,
-                            foodProduct.quantity
-                        ).filter(String::isNotBlank).joinToString(" ")
+                        searchRequest = com.costera.app.domain.RetailerSearchQueryBuilder.build(
+                            name = productName,
+                            brand = foodProduct.brand,
+                            variant = foodProduct.variant,
+                            packSize = foodProduct.quantity
+                        )
+                        val parsedPack = com.costera.app.domain.ProductPackSizeParser.parse(
+                            quantity = null,
+                            unit = null,
+                            description = foodProduct.quantity
+                        )
                         searchRequestIdentity = RetailerOfferIdentity(
                             sourceProductId = null,
                             name = productName,
@@ -455,9 +485,17 @@ fun CosteraNavigation(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTh
                             variant = foodProduct.variant,
                             category = foodProduct.category.name,
                             packSizeDescription = foodProduct.quantity,
+                            quantity = parsedPack?.quantity,
+                            unit = parsedPack?.unit,
                             barcode = foodProduct.barcode
                         )
                         navigateTab(CosteraRoutes.SEARCH)
+                    },
+                    onScanAnother = {
+                        navController.navigate(CosteraRoutes.SCAN) {
+                            popUpTo(CosteraRoutes.SCAN) { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
                 )
             }

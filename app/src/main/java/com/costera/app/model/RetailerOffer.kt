@@ -38,11 +38,13 @@ data class RetailerOffer(
     val currencyCode: String = "INR"
 ) {
     internal fun isWellFormed(): Boolean {
-        val money = listOf(sellingPrice, mrp, discountAmount, deliveryFee, platformFee, handlingFee)
+        val feesAndDiscounts = listOf(discountAmount, deliveryFee, platformFee, handlingFee)
         return retailerName.isNotBlank() &&
             sourceName.isNotBlank() &&
             identity.name.isNotBlank() &&
-            money.all { it == null || (it.isFinite() && it >= 0.0) } &&
+            (sellingPrice == null || (sellingPrice.isFinite() && sellingPrice > 0.0)) &&
+            (mrp == null || (mrp.isFinite() && mrp > 0.0)) &&
+            feesAndDiscounts.all { it == null || (it.isFinite() && it >= 0.0) } &&
             (identity.quantity == null || (identity.quantity.isFinite() && identity.quantity > 0.0)) &&
             (estimatedDeliveryMinutes == null || estimatedDeliveryMinutes >= 0) &&
             currencyCode.isNotBlank()
