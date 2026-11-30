@@ -50,31 +50,21 @@ fun ProductDetailsScreen(
     onAlternatives: (FirestoreProduct) -> Unit,
     foodProduct: FoodProductLookup? = null,
     onSearchRetailers: ((FoodProductLookup) -> Unit)? = null,
-    onCompareOnline: ((FirestoreProduct) -> Unit)? = null
+    onCompareOnline: ((FirestoreProduct) -> Unit)? = null,
+    onScanAnother: (() -> Unit)? = null
 ) {
     if (foodProduct != null) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("PRODUCT DETAILS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            OpenFoodFactsProductContent(foodProduct, incomplete = !foodProduct.hasCoreIdentity)
-            if (foodProduct.hasCoreIdentity) {
-                ProductIntelligenceActions(
-                    ProductIdentity(
-                        name = foodProduct.productName?.takeIf(String::isNotBlank) ?: foodProduct.genericName.orEmpty(),
-                        brand = foodProduct.brand, variant = foodProduct.variant,
-                        packSize = foodProduct.quantity, barcode = foodProduct.barcode
-                    ),
-                    foodProduct.category.name.replace('_', ' ')
-                )
-            }
-            Text("Retailer prices are not part of the Open Facts catalog record.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (foodProduct.hasCoreIdentity && onSearchRetailers != null) {
-                CosteraPrimaryButton(
-                    onClick = { onSearchRetailers(foodProduct) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Compare online prices")
-                }
-            }
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("SCANNED PRODUCT", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            OpenFoodFactsProductContent(
+                product = foodProduct,
+                incomplete = !foodProduct.hasCoreIdentity,
+                onCompare = if (foodProduct.hasCoreIdentity) onSearchRetailers?.let { action -> { action(foodProduct) } } else null,
+                onScanAnother = onScanAnother
+            )
         }
         return
     }
@@ -114,7 +104,8 @@ fun ProductDetailsScreen(
                 product.brand.takeIf(String::isNotBlank),
                 product.variant,
                 product.category.takeIf(String::isNotBlank),
-                "${product.quantity} ${product.unit}".takeIf { product.quantity > 0 && product.unit.isNotBlank() },
+                product.packSizeDescription?.takeIf(String::isNotBlank)
+                    ?: "${product.quantity} ${product.unit}".takeIf { product.quantity > 0 && product.unit.isNotBlank() },
                 product.barcode?.let { "Barcode $it" }
             )
             if (details.isNotEmpty()) {

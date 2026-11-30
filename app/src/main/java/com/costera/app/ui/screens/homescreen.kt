@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -49,9 +50,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.costera.app.R
 import com.costera.app.data.FirestoreProduct
-import com.costera.app.data.FoodProductLookup
 import com.costera.app.model.DeliveryArea
 import com.costera.app.model.RetailerOffer
 import com.costera.app.domain.RetailerOfferRanking
@@ -64,13 +66,7 @@ import com.costera.app.ui.components.RemoteProductImage
 
 private data class ShopCategory(
     val name: String,
-    val terms: List<String>
-)
-
-private data class HomeImageCandidate(
-    val name: String,
-    val category: String,
-    val imageUrl: String
+    val imageRes: Int? = null
 )
 
 @Composable
@@ -79,7 +75,6 @@ fun HomeScreen(
     recentlyViewed: List<FirestoreProduct>,
     catalogProducts: List<FirestoreProduct>,
     recentRetailerOffers: List<RetailerOffer>,
-    scannedProduct: FoodProductLookup?,
     cartItemCount: Int,
     deliveryArea: DeliveryArea?,
     deliveryLocationLoading: Boolean,
@@ -99,7 +94,7 @@ fun HomeScreen(
             color = MaterialTheme.colorScheme.background
         ) {
             HomeContent(
-                recentQueries, recentlyViewed, catalogProducts, recentRetailerOffers, scannedProduct,
+                recentQueries, recentlyViewed, catalogProducts, recentRetailerOffers,
                 cartItemCount, deliveryArea, deliveryLocationLoading, onDeliveryAreaSelected, onSearch,
                 onOpenCatalogue, onScan, onCart, onAnalysis, onProductSelected, onOfferSelected, onSettings
             )
@@ -113,7 +108,6 @@ private fun HomeContent(
     recentlyViewed: List<FirestoreProduct>,
     catalogProducts: List<FirestoreProduct>,
     recentRetailerOffers: List<RetailerOffer>,
-    scannedProduct: FoodProductLookup?,
     cartItemCount: Int,
     deliveryArea: DeliveryArea?,
     deliveryLocationLoading: Boolean,
@@ -136,35 +130,14 @@ private fun HomeContent(
         label = "homeSearchBorder"
     )
     val categories = listOf(
-        ShopCategory("Dairy", listOf("dairy", "milk", "curd", "cheese")),
-        ShopCategory("Snacks", listOf("snack", "chips", "biscuit")),
-        ShopCategory("Staples", listOf("staple", "atta", "rice", "dal")),
-        ShopCategory("Beverages", listOf("beverage", "drink", "juice", "water", "tea", "coffee")),
-        ShopCategory("Personal care", listOf("personal care", "shampoo", "soap", "toothpaste")),
-        ShopCategory("Household", listOf("household", "clean", "home"))
+        ShopCategory("Dairy", R.drawable.category_dairy),
+        ShopCategory("Snacks", R.drawable.category_snacks),
+        ShopCategory("Staples", R.drawable.category_staples),
+        ShopCategory("Beverages", R.drawable.category_drinks),
+        ShopCategory("Personal care"),
+        ShopCategory("Household")
     )
     val realProducts = catalogProducts.filterNot(FirestoreProduct::isSampleData)
-    val imageCandidates = buildList {
-        (recentlyViewed + realProducts).distinctBy(FirestoreProduct::id).forEach { product ->
-            product.imageUrl?.takeIf(String::isNotBlank)?.let {
-                add(HomeImageCandidate(product.name, product.category, it))
-            }
-        }
-        recentRetailerOffers.forEach { offer ->
-            offer.imageUrl?.takeIf(String::isNotBlank)?.let {
-                add(HomeImageCandidate(offer.identity.name, offer.identity.category.orEmpty(), it))
-            }
-        }
-        scannedProduct?.imageFrontUrl?.takeIf(String::isNotBlank)?.let {
-            add(
-                HomeImageCandidate(
-                    scannedProduct.productName ?: scannedProduct.genericName.orEmpty(),
-                    scannedProduct.categories.orEmpty(),
-                    it
-                )
-            )
-        }
-    }.distinctBy(HomeImageCandidate::imageUrl)
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -225,7 +198,7 @@ private fun HomeContent(
         }
 
         EditorialBanner(
-            imageUrl = imageCandidates.firstOrNull()?.imageUrl,
+            imageRes = R.drawable.hero_vegetables,
             onClick = { onSearch(query.trim().takeIf(String::isNotBlank)) }
         )
 
@@ -244,12 +217,7 @@ private fun HomeContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 categories.take(4).forEach { category ->
-                    val image = imageCandidates.firstOrNull { candidate ->
-                        category.terms.any { term ->
-                            candidate.category.contains(term, true) || candidate.name.contains(term, true)
-                        }
-                    }?.imageUrl
-                    CategoryTile(category, image, Modifier.weight(1f)) { onOpenCatalogue(category.name) }
+                    CategoryTile(category, Modifier.weight(1f)) { onOpenCatalogue(category.name) }
                 }
             }
             if (realProducts.isNotEmpty()) {
@@ -378,34 +346,25 @@ private fun HomeContent(
 }
 
 @Composable
-private fun EditorialBanner(imageUrl: String?, onClick: () -> Unit) {
+private fun EditorialBanner(imageRes: Int, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(22.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        if (imageUrl != null) {
-            Row(
-                Modifier.fillMaxWidth().padding(15.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                EditorialCopy(onClick, Modifier.weight(1.1f))
-                RemoteProductImage(
-                    imageUrl,
-                    "Product image from Costera's catalog, retailer listing or product lookup",
-                    Modifier.weight(0.9f).height(154.dp).clip(RoundedCornerShape(14.dp)),
-                    androidx.compose.ui.layout.ContentScale.Fit
-                )
-            }
-        } else {
-            Column(
-                Modifier.fillMaxWidth().padding(17.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
-            ) {
-                EditorialCopy(onClick, Modifier.fillMaxWidth())
-            }
+        Row(
+            Modifier.fillMaxWidth().padding(15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            EditorialCopy(onClick, Modifier.weight(1.1f))
+            Image(
+                painter = painterResource(imageRes),
+                contentDescription = "Fresh grocery basket",
+                modifier = Modifier.weight(0.9f).height(154.dp).clip(RoundedCornerShape(14.dp)),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit
+            )
         }
     }
 }
@@ -427,7 +386,6 @@ private fun EditorialCopy(onClick: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 private fun CategoryTile(
     category: ShopCategory,
-    imageUrl: String?,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -443,8 +401,13 @@ private fun CategoryTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            if (imageUrl != null) {
-                RemoteProductImage(imageUrl, "${category.name} product", Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(11.dp)), androidx.compose.ui.layout.ContentScale.Fit)
+            if (category.imageRes != null) {
+                Image(
+                    painter = painterResource(category.imageRes),
+                    contentDescription = "${category.name} category image",
+                    modifier = Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(11.dp)),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                )
             } else {
                 Box(
                     Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(11.dp)),

@@ -69,8 +69,8 @@ class QuickCommerceRetailerSearchAdapter(
                 retailerName = retailer, sourceName = "QuickCommerce API",
                 identity = RetailerOfferIdentity(item.optString("sourceId").takeIf(String::isNotBlank), name,
                     item.optString("brand").takeIf(String::isNotBlank), packSizeDescription = item.optString("quantity").takeIf(String::isNotBlank)),
-                sellingPrice = item.optDouble("price").takeUnless { it.isNaN() },
-                mrp = item.optDouble("mrp").takeUnless { it.isNaN() },
+                sellingPrice = parseQuickCommercePrice(item.opt("price")),
+                mrp = parseQuickCommercePrice(item.opt("mrp")),
                 isAvailable = if (item.has("available") && !item.isNull("available")) item.optBoolean("available") else null,
                 estimatedDeliveryMinutes = parseQuickCommerceEtaMinutes(sla),
                 productUrl = item.optString("deepLink").takeIf { it.startsWith("https://") },
@@ -137,6 +137,20 @@ class QuickCommerceRetailerSearchAdapter(
     private companion object {
         const val TAG = "CosteraQuickCommerce"
     }
+}
+
+/**
+ * Parses a provider money value without JSONObject.optDouble's missing-field
+ * default of 0. Missing, malformed, non-finite and non-positive prices remain
+ * unknown instead of becoming a displayed zero price.
+ */
+internal fun parseQuickCommercePrice(value: Any?): Double? {
+    val parsed = when (value) {
+        is Number -> value.toDouble()
+        is String -> value.trim().toDoubleOrNull()
+        else -> null
+    } ?: return null
+    return parsed.takeIf { it.isFinite() && it > 0.0 }
 }
 
 internal fun parseQuickCommerceEtaMinutes(value: String?): Int? {

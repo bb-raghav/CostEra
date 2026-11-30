@@ -30,6 +30,19 @@ class RetailerOfferGroupingTest {
     }
 
     @Test
+    fun matchingImageUrlCannotOverrideConflictingBrandIdentity() {
+        val sharedImage = "https://images.example/product.jpg"
+        val groups = RetailerOfferGrouping.groupExact(
+            listOf(
+                offer("Zepto", brand = "Amul", imageUrl = sharedImage),
+                offer("Blinkit", brand = "Mother Dairy", imageUrl = sharedImage)
+            )
+        )
+
+        assertEquals(2, groups.size)
+    }
+
+    @Test
     fun missingBrandIsNotEnoughEvidenceToMergeSimilarNames() {
         assertEquals(
             2,
@@ -44,7 +57,8 @@ class RetailerOfferGroupingTest {
         brand: String? = "Amul",
         variant: String? = "Gold",
         quantity: Double? = 1.0,
-        category: String? = "food"
+        category: String? = "food",
+        imageUrl: String? = null
     ) = RetailerOffer(
         retailerName = retailer,
         sourceName = "provider",
@@ -57,6 +71,7 @@ class RetailerOfferGroupingTest {
             quantity = quantity,
             unit = "L"
         ),
-        sellingPrice = 50.0
+        sellingPrice = 50.0,
+        imageUrl = imageUrl
     )
 }

@@ -186,14 +186,14 @@ private fun CartTotalCard(result: CartResult) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(result.platform, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (result.isComplete) "All basket items available"
+                    if (result.isComplete) "All basket items available · listed subtotal"
                     else "Missing ${result.missingProductIds.size} item(s)",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            AnimatedContent(targetState = currency(result.finalTotal), label = "basketTotal") { total ->
-                Text(total, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            AnimatedContent(targetState = currency(result.subtotal), label = "basketSubtotal") { subtotal ->
+                Text(subtotal, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
         }
     }

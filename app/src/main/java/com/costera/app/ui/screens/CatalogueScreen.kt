@@ -222,6 +222,16 @@ private fun CatalogueContent(
                 )
             }
         }
+        if (discoveryResult != null) {
+            Text(
+                discoveryResult.providers.joinToString(" · ") { provider ->
+                    provider.errorMessage?.let { "${provider.source.displayName}: unavailable" }
+                        ?: "${provider.source.displayName}: ${provider.products.size} results"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         if (isLoading) {
             Row(

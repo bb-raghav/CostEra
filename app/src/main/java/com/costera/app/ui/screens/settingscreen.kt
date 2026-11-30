@@ -30,15 +30,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import com.costera.app.ui.components.CosteraLogo
 import com.costera.app.ui.theme.CosteraThemeMode
+import com.costera.app.ui.theme.CosteraRecoveredVisuals
 
 @Composable
 fun SettingsScreen(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraThemeMode) -> Unit) {
     val context = LocalContext.current
     val versionName = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "—"
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp)
-    ) {
+    CosteraRecoveredVisuals {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp)
+        ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text("Choose how Costera looks on this device.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -98,6 +100,7 @@ fun SettingsScreen(themeMode: CosteraThemeMode, onThemeModeChange: (CosteraTheme
                 Text("Shopping intelligence for clearer purchase decisions.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Version $versionName", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
         }
     }
 }
