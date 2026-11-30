@@ -6,6 +6,9 @@ import java.nio.charset.StandardCharsets
 object CosteraRoutes {
     const val HOME = "home"
     const val SEARCH = "search"
+    const val CATALOGUE = "catalogue?category={category}"
+    fun catalogue(category: String? = null): String =
+        "catalogue?category=" + java.net.URLEncoder.encode(category.orEmpty(), StandardCharsets.UTF_8.toString())
     const val SCAN = "scan"
     const val COMPARISON = "comparison"
     const val CART = "cart"

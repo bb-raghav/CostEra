@@ -88,6 +88,7 @@ class RetailerSearchCoordinatorTest {
             .toList()
             .last()
         assertTrue(variantMismatch.batch.offers.isEmpty())
+        assertEquals(1, variantMismatch.batch.unverifiedOffers.size)
         assertTrue(variantMismatch.batch.identityMatchUnconfirmed)
 
         val packMismatch = RetailerSearchCoordinator(listOf(provider))
@@ -95,6 +96,7 @@ class RetailerSearchCoordinatorTest {
             .toList()
             .last()
         assertTrue(packMismatch.batch.offers.isEmpty())
+        assertEquals(1, packMismatch.batch.unverifiedOffers.size)
         assertTrue(packMismatch.batch.identityMatchUnconfirmed)
     }
 

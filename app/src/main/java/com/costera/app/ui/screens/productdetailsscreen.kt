@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,7 +49,8 @@ fun ProductDetailsScreen(
     onAnalyze: (Product) -> Unit,
     onAlternatives: (FirestoreProduct) -> Unit,
     foodProduct: FoodProductLookup? = null,
-    onSearchRetailers: ((FoodProductLookup) -> Unit)? = null
+    onSearchRetailers: ((FoodProductLookup) -> Unit)? = null,
+    onCompareOnline: ((FirestoreProduct) -> Unit)? = null
 ) {
     if (foodProduct != null) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -69,7 +72,7 @@ fun ProductDetailsScreen(
                     onClick = { onSearchRetailers(foodProduct) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Search retailer offers")
+                    Text("Compare online prices")
                 }
             }
         }
@@ -84,27 +87,74 @@ fun ProductDetailsScreen(
         Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        product.imageUrl?.let { imageUrl ->
+            com.costera.app.ui.components.RemoteProductImage(
+                imageUrl = imageUrl,
+                contentDescription = product.name,
+                modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp).clip(RoundedCornerShape(18.dp)),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit
+            )
+        }
         Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("PRODUCT DETAILS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Text(product.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            if (product.isSampleData) {
-                Text(
+            when {
+                product.isSampleData -> Text(
                     "Sample catalog entry · offer data may be illustrative",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.tertiary
                 )
+                product.catalogueType == "curated_demo" -> Text(
+                    "Curated demo catalogue",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
             }
-            val details = listOf(product.brand, product.category, "${product.quantity} ${product.unit}")
-                .filter(String::isNotBlank)
+            val details = listOfNotNull(
+                product.brand.takeIf(String::isNotBlank),
+                product.variant,
+                product.category.takeIf(String::isNotBlank),
+                "${product.quantity} ${product.unit}".takeIf { product.quantity > 0 && product.unit.isNotBlank() },
+                product.barcode?.let { "Barcode $it" }
+            )
             if (details.isNotEmpty()) {
                 Text(details.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            product.sourceDatabase?.let { source ->
+                Text(
+                    "Source: $source · community-contributed",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            product.imageAttribution?.let { credit ->
+                Text("Image credits: $credit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            product.sourceUrl?.let { sourceUrl ->
+                val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+                TextButton(onClick = { runCatching { uriHandler.openUri(sourceUrl) } }) {
+                    Text("Open source product record")
+                }
             }
         }
 
         ProductIntelligenceActions(
-            ProductIdentity(product.name, brand = product.brand, quantity = product.quantity, unit = product.unit),
+            ProductIdentity(
+                product.name,
+                brand = product.brand,
+                variant = product.variant,
+                quantity = product.quantity,
+                unit = product.unit,
+                barcode = product.barcode
+            ),
             product.category
         )
+        if (product.catalogueType == "curated_demo" && onCompareOnline != null) {
+            CosteraPrimaryButton(
+                onClick = { onCompareOnline(product) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Compare online prices") }
+        }
 
         Row(
             Modifier.fillMaxWidth(),

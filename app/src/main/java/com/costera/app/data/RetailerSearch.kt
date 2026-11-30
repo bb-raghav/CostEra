@@ -31,6 +31,7 @@ data class RetailerSearchRequest(
 
 data class RetailerSearchBatch(
     val offers: List<RetailerOffer> = emptyList(),
+    val unverifiedOffers: List<RetailerOffer> = emptyList(),
     val catalogProducts: List<FirestoreProduct> = emptyList(),
     val warnings: List<String> = emptyList(),
     val failureReason: RetailerSearchFailureReason? = null,

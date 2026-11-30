@@ -36,7 +36,16 @@ class ProductRepository {
                             unit = unit,
                             searchName = doc.getString("searchName") ?: "",
                             isSampleData =
-                                doc.getBoolean("isSampleData") ?: false
+                                doc.getBoolean("isSampleData") ?: false,
+                            imageUrl = doc.getString("imageUrl")?.takeIf(String::isNotBlank),
+                            barcode = doc.getString("barcode")?.takeIf(String::isNotBlank),
+                            variant = doc.getString("variant")?.takeIf(String::isNotBlank),
+                            sourceDatabase = doc.getString("sourceDatabase")?.takeIf(String::isNotBlank),
+                            sourceProductId = doc.getString("sourceProductId")?.takeIf(String::isNotBlank),
+                            sourceUrl = doc.getString("sourceUrl")?.takeIf(String::isNotBlank),
+                            imageAttribution = doc.getString("imageAttribution")?.takeIf(String::isNotBlank),
+                            catalogueType = doc.getString("catalogueType")?.takeIf(String::isNotBlank),
+                            packSizeDescription = doc.getString("packSizeDescription")?.takeIf(String::isNotBlank)
                         )
                     }
                 }
@@ -87,10 +96,11 @@ class ProductRepository {
                         val offers = snapshot.documents.mapNotNull { doc ->
                             val price = doc.getDouble("price")
                             val platform = doc.getString("platform")
-                            val available =
-                                doc.getBoolean("available") ?: false
+                            val available = doc.getBoolean("available") ?: false
+                            val isSampleData = doc.getBoolean("isSampleData") ?: false
 
-                            if (!available ||
+                            if (isSampleData ||
+                                !available ||
                                 price == null ||
                                 !price.isFinite() ||
                                 price < 0.0 ||

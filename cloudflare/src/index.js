@@ -96,7 +96,8 @@ async function route(request, env, kind) {
     for (const platform of body.platforms) for (const item of (Array.isArray(data.results[platform]) ? data.results[platform] : [])) offers.push({
       retailer: platform, sourceId: item?.id == null ? null : String(item.id), name: typeof item?.name === "string" ? item.name : null,
       brand: typeof item?.brand === "string" ? item.brand : null, quantity: typeof item?.quantity === "string" ? item.quantity : null,
-      price: Number.isFinite(Number(item?.offer_price)) ? Number(item.offer_price) : null, mrp: Number.isFinite(Number(item?.mrp)) ? Number(item.mrp) : null,
+      price: item?.offer_price != null && Number.isFinite(Number(item.offer_price)) ? Number(item.offer_price) : null,
+      mrp: item?.mrp != null && Number.isFinite(Number(item.mrp)) ? Number(item.mrp) : null,
       available: typeof item?.available === "boolean" ? item.available : null,
       imageUrl: Array.isArray(item?.images) ? item.images.find(v => typeof v === "string") ?? null : null,
       deepLink: typeof item?.deeplink === "string" && item.deeplink.startsWith("https://") ? item.deeplink : null,

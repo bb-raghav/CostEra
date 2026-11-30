@@ -14,16 +14,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
@@ -64,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import com.costera.app.data.FirestoreProduct
 import com.costera.app.model.RetailerOffer
 import com.costera.app.model.RetailerOfferIdentity
+import com.costera.app.model.DeliveryArea
 import com.costera.app.data.RetailerProviderSearchState
 import com.costera.app.data.RetailerSearchConfiguration
 import com.costera.app.data.RetailerSearchProgress
@@ -74,6 +77,8 @@ import com.costera.app.domain.RetailerOfferRanking
 import com.costera.app.ui.components.CosteraEmptyState
 import com.costera.app.ui.components.CosteraPrimaryButton
 import com.costera.app.ui.components.CosteraSectionHeader
+import com.costera.app.ui.components.DiscoveredProductCard
+import com.costera.app.ui.components.RemoteProductImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -86,18 +91,22 @@ fun SearchScreen(
     onQueryRecorded: (String) -> Unit,
     onProductSelected: (FirestoreProduct) -> Unit,
     initialProductIdentity: RetailerOfferIdentity? = null,
-    deliveryLatitude: Double? = null,
-    deliveryLongitude: Double? = null,
-    deliveryAreaLabel: String? = null
+    initialQueryShouldDiscover: Boolean = true,
+    productDiscovery: com.costera.app.data.ProductDiscoveryResult? = null,
+    productDiscoveryQuery: String? = null,
+    productDiscoveryLoading: Boolean = false,
+    onProductDiscoveryRequested: (String) -> Unit = {},
+    deliveryArea: DeliveryArea? = null,
+    deliveryLocationInitialized: Boolean = true,
+    onDeliveryAreaSelected: (DeliveryArea) -> Unit,
+    onRetailerOffersChanged: (List<RetailerOffer>) -> Unit = {},
+    onDiscoveredProductSelected: (com.costera.app.data.DiscoveredProduct) -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
-    var latitudeText by remember { mutableStateOf(deliveryLatitude?.toString().orEmpty()) }
-    var longitudeText by remember { mutableStateOf(deliveryLongitude?.toString().orEmpty()) }
     var addressQuery by remember { mutableStateOf("") }
     var addressSuggestions by remember { mutableStateOf<List<android.location.Address>>(emptyList()) }
-    var selectedAddress by remember { mutableStateOf<String?>(null) }
     var isFindingAddress by remember { mutableStateOf(false) }
-    var locationMessage by remember { mutableStateOf<String?>(null) }
+    var locationActionMessage by remember { mutableStateOf<String?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val context = LocalContext.current
     var submittedQuery by remember { mutableStateOf<String?>(null) }
@@ -107,22 +116,31 @@ fun SearchScreen(
     var isLoading by remember { mutableStateOf(false) }
     var catalogProducts by remember { mutableStateOf<List<FirestoreProduct>>(emptyList()) }
     var offers by remember { mutableStateOf<List<RetailerOffer>>(emptyList()) }
+    var unverifiedOffers by remember { mutableStateOf<List<RetailerOffer>>(emptyList()) }
     var providerProgress by remember { mutableStateOf<List<RetailerSearchProgress>>(emptyList()) }
 
     val coordinator = remember { runCatching { RetailerSearchConfiguration.createDefault() }.getOrNull() }
+
+    fun selectCurrentLocation(latitude: Double, longitude: Double, label: String) {
+        val area = DeliveryArea(label, latitude, longitude)
+        if (area.hasValidCoordinates) {
+            onDeliveryAreaSelected(area)
+            locationActionMessage = "Using $label."
+        } else {
+            locationActionMessage = "The device returned invalid delivery coordinates; your saved area is unchanged."
+        }
+    }
 
     @SuppressLint("MissingPermission") // Called only after the runtime permission check below.
     fun loadCurrentLocation() {
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             manager.getCurrentLocation(LocationManager.NETWORK_PROVIDER, null, context.mainExecutor) { location ->
-                if (location == null) locationMessage = "Could not determine location. Enter coordinates manually."
-                else {
-                    latitudeText = location.latitude.toString()
-                    longitudeText = location.longitude.toString()
-                    selectedAddress = "Current device location"
-                    locationMessage = "Using this device's current location."
-                }
+                if (location == null) {
+                    locationActionMessage = if (deliveryArea?.hasValidCoordinates == true) {
+                        "Could not determine the device's current location. Keeping ${deliveryArea.label} selected."
+                    } else "Could not determine the device's current location. Choose a delivery area from the top bar."
+                } else selectCurrentLocation(location.latitude, location.longitude, "Current device location")
             }
         } else {
             @Suppress("DEPRECATION")
@@ -130,13 +148,11 @@ fun SearchScreen(
                 manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
                     ?: manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
             }.getOrNull()
-            if (location == null) locationMessage = "Location unavailable. Enter coordinates manually."
-            else {
-                latitudeText = location.latitude.toString()
-                longitudeText = location.longitude.toString()
-                selectedAddress = "Last known device location"
-                locationMessage = "Using last known device location."
-            }
+            if (location == null) {
+                locationActionMessage = if (deliveryArea?.hasValidCoordinates == true) {
+                    "Device location is unavailable. Keeping ${deliveryArea.label} selected."
+                } else "Device location is unavailable. Choose a delivery area from the top bar."
+            } else selectCurrentLocation(location.latitude, location.longitude, "Last known device location")
         }
     }
 
@@ -144,7 +160,7 @@ fun SearchScreen(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
         if (permissions.values.any { it }) loadCurrentLocation()
-        else locationMessage = "Location permission denied. Enter delivery coordinates manually."
+        else locationActionMessage = "Location permission was denied; the selected delivery area was not changed."
     }
 
     fun requestCurrentLocation() {
@@ -154,7 +170,11 @@ fun SearchScreen(
         else locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
 
-    fun performSearch(rawQuery: String, intendedProduct: RetailerOfferIdentity? = null) {
+    fun performSearch(
+        rawQuery: String,
+        intendedProduct: RetailerOfferIdentity? = null,
+        discoverProducts: Boolean = true
+    ) {
         val clean = rawQuery.trim()
         query = clean
         if (clean.isBlank()) {
@@ -164,6 +184,7 @@ fun SearchScreen(
             isLoading = false
             catalogProducts = emptyList()
             offers = emptyList()
+            unverifiedOffers = emptyList()
             providerProgress = emptyList()
             searchRun += 1
             return
@@ -174,28 +195,38 @@ fun SearchScreen(
         isLoading = true
         catalogProducts = emptyList()
         offers = emptyList()
+        onRetailerOffersChanged(emptyList())
+        unverifiedOffers = emptyList()
         providerProgress = emptyList()
         searchRun += 1
         onQueryRecorded(clean)
+        if (discoverProducts) onProductDiscoveryRequested(clean)
     }
 
-    LaunchedEffect(deliveryLatitude, deliveryLongitude, deliveryAreaLabel) {
-        latitudeText = deliveryLatitude?.toString().orEmpty()
-        longitudeText = deliveryLongitude?.toString().orEmpty()
-        selectedAddress = deliveryAreaLabel
-        locationMessage = deliveryAreaLabel?.let { "Using saved delivery area: $it" }
+    LaunchedEffect(deliveryArea) {
+        locationActionMessage = null
+    }
+
+    val locationMessage = locationActionMessage ?: when {
+        deliveryArea == null -> "Choose a delivery area from the top bar to compare local offers."
+        !deliveryArea.hasValidCoordinates -> "The selected delivery area has invalid coordinates. Choose it again from the top bar."
+        else -> "Using saved delivery area: ${deliveryArea.label}"
     }
 
     LaunchedEffect(initialQuery, initialProductIdentity) {
         if (!initialQuery.isNullOrBlank() &&
             (initialQuery != query || initialProductIdentity != submittedIdentity)
         ) {
-            performSearch(initialQuery, initialProductIdentity)
+            performSearch(initialQuery, initialProductIdentity, discoverProducts = initialQueryShouldDiscover)
         }
     }
 
-    LaunchedEffect(searchRun, submittedQuery, coordinator) {
+    LaunchedEffect(searchRun, submittedQuery, coordinator, deliveryLocationInitialized) {
         val searchQuery = submittedQuery ?: return@LaunchedEffect
+        if (!deliveryLocationInitialized) {
+            isLoading = true
+            return@LaunchedEffect
+        }
         val activeCoordinator = coordinator
         if (activeCoordinator == null) {
             providerProgress = listOf(
@@ -216,16 +247,14 @@ fun SearchScreen(
 
         // Requests start only on submission (button or keyboard), not per keystroke.
         delay(250)
-        val latitude = latitudeText.toDoubleOrNull()
-        val longitude = longitudeText.toDoubleOrNull()
-        if (latitude == null || longitude == null ||
-            latitude !in -90.0..90.0 || longitude !in -180.0..180.0
-        ) {
+        val selectedArea = deliveryArea?.takeIf(DeliveryArea::hasValidCoordinates)
+        if (selectedArea == null) {
             providerProgress = listOf(
                 RetailerSearchProgress(
                     provider = com.costera.app.data.RetailerProviderDescriptor("quickcommerce_api", "QuickCommerce retailers", true),
                     state = RetailerProviderSearchState.FAILED,
-                    message = "Enter valid delivery latitude and longitude."
+                    message = if (deliveryArea == null) "Choose a delivery area from the top bar."
+                        else "The selected delivery area has invalid coordinates. Choose it again from the top bar."
                 )
             )
             isLoading = false
@@ -234,7 +263,7 @@ fun SearchScreen(
         activeCoordinator.search(
             RetailerSearchRequest(
                 query = searchQuery,
-                deliveryLocation = com.costera.app.data.RetailerDeliveryLocation(latitude = latitude, longitude = longitude),
+                deliveryLocation = com.costera.app.data.RetailerDeliveryLocation(latitude = selectedArea.latitude, longitude = selectedArea.longitude),
                 intendedProduct = submittedIdentity
             )
         ).collect { update ->
@@ -242,16 +271,32 @@ fun SearchScreen(
             if (update.batch.catalogProducts.isNotEmpty()) {
                 catalogProducts = (catalogProducts + update.batch.catalogProducts).distinctBy { it.id }
             }
+            if (update.batch.unverifiedOffers.isNotEmpty()) {
+                unverifiedOffers = (unverifiedOffers + update.batch.unverifiedOffers).distinctBy {
+                    listOf(it.retailerName, it.identity.sourceProductId.orEmpty(), it.identity.name, it.identity.brand.orEmpty(), it.identity.packSizeDescription.orEmpty(), it.sellingPrice?.toString().orEmpty()).joinToString("|")
+                }
+            }
             if (update.batch.offers.isNotEmpty()) {
-                offers = (offers + update.batch.offers).distinctBy {
+                val mergedOffers = (offers + update.batch.offers).distinctBy {
                     listOf(
                         it.sourceName,
                         it.retailerName,
                         it.identity.sourceProductId.orEmpty(),
                         it.identity.barcode.orEmpty(),
-                        it.sellingPrice?.toString().orEmpty()
+                        it.identity.name.trim().lowercase(),
+                        it.identity.brand.orEmpty().trim().lowercase(),
+                        it.identity.variant.orEmpty().trim().lowercase(),
+                        it.identity.category.orEmpty().trim().lowercase(),
+                        it.identity.packSizeDescription.orEmpty().trim().lowercase(),
+                        it.identity.quantity?.toString().orEmpty(),
+                        it.identity.unit.orEmpty().trim().lowercase(),
+                        it.productUrl.orEmpty(),
+                        it.sellingPrice?.toString().orEmpty(),
+                        it.mrp?.toString().orEmpty()
                     ).joinToString("|")
                 }
+                offers = mergedOffers
+                onRetailerOffersChanged(mergedOffers.take(30))
             }
         }
         isLoading = false
@@ -302,7 +347,7 @@ fun SearchScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = addressQuery,
-                onValueChange = { addressQuery = it; addressSuggestions = emptyList(); selectedAddress = null },
+                onValueChange = { addressQuery = it; addressSuggestions = emptyList() },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
                 label = { Text("Search delivery area") },
@@ -323,8 +368,8 @@ fun SearchScreen(
                         }
                         addressSuggestions = matches
                         isFindingAddress = false
-                        locationMessage = if (matches.isEmpty()) "No matching area found. Try a nearby area or PIN code."
-                        else "Choose your delivery area."
+                        locationActionMessage = if (matches.isEmpty()) "No matching area found. Try a nearby area or PIN code."
+                        else "Choose the matching address to update your saved delivery area."
                     }
                 }
             ) { Text(if (isFindingAddress) "Searching…" else "Find") }
@@ -332,16 +377,20 @@ fun SearchScreen(
         addressSuggestions.forEach { address ->
             val label = (0..address.maxAddressLineIndex).mapNotNull { index -> address.getAddressLine(index) }.joinToString(", ")
             androidx.compose.material3.TextButton(onClick = {
-                latitudeText = address.latitude.toString()
-                longitudeText = address.longitude.toString()
-                selectedAddress = label
+                val area = DeliveryArea(label.ifBlank { addressQuery.trim() }, address.latitude, address.longitude)
                 addressSuggestions = emptyList()
-                locationMessage = "Comparing offers near $label"
+                if (area.hasValidCoordinates) {
+                    onDeliveryAreaSelected(area)
+                    locationActionMessage = "Using saved delivery area: ${area.label}"
+                } else {
+                    locationActionMessage = "That address result does not include valid delivery coordinates."
+                }
             }) { Text(label) }
         }
-        selectedAddress?.let { Text("Delivery area: $it", style = MaterialTheme.typography.labelMedium) }
-        locationMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            ?: Text("Choose a delivery area from the top bar to compare local offers.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        deliveryArea?.takeIf(DeliveryArea::hasValidCoordinates)?.let {
+            Text("Delivery area: ${it.label}", style = MaterialTheme.typography.labelMedium)
+        }
+        Text(locationMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         if (!hasSearched && recentQueries.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -364,7 +413,26 @@ fun SearchScreen(
         }
 
         AnimatedContent(
-            targetState = SearchPresentation(isLoading, hasSearched, catalogProducts, offers, providerProgress),
+            targetState = SearchPresentation(
+                loading = isLoading,
+                searched = hasSearched,
+                products = (catalogProducts + productDiscovery
+                    ?.takeIf { it.query.equals(submittedQuery, ignoreCase = true) }
+                    ?.curatedProducts.orEmpty()).distinctBy(FirestoreProduct::id),
+                offers = offers,
+                unverifiedOffers = unverifiedOffers,
+                progress = providerProgress,
+                discoveredProducts = productDiscovery
+                    ?.takeIf { it.query.equals(submittedQuery, ignoreCase = true) }
+                    ?.discoveredProducts.orEmpty(),
+                discoveryLoading = productDiscoveryLoading && productDiscoveryQuery.equals(submittedQuery, ignoreCase = true),
+                discoveryProviders = productDiscovery
+                    ?.takeIf { it.query.equals(submittedQuery, ignoreCase = true) }
+                    ?.providers.orEmpty(),
+                discoveryCatalogError = productDiscovery
+                    ?.takeIf { it.query.equals(submittedQuery, ignoreCase = true) }
+                    ?.curatedCatalogError
+            ),
             modifier = Modifier.fillMaxWidth().weight(1f),
             transitionSpec = {
                 (fadeIn(tween(190)) + slideInVertically(tween(190)) { it / 24 }) togetherWith fadeOut(tween(120))
@@ -377,7 +445,8 @@ fun SearchScreen(
                     detail = "Search once. Configured sources run in parallel, and unavailable retailers stay marked as unavailable.",
                     modifier = Modifier.fillMaxSize()
                 )
-                presentation.loading && presentation.progress.none { it.state == RetailerProviderSearchState.SEARCHING } ->
+                presentation.loading && presentation.progress.none { it.state == RetailerProviderSearchState.SEARCHING } &&
+                    presentation.discoveredProducts.isEmpty() && presentation.products.isEmpty() && !presentation.discoveryLoading ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
                     }
@@ -389,6 +458,48 @@ fun SearchScreen(
                         verticalArrangement = Arrangement.spacedBy(9.dp),
                         modifier = Modifier.animateContentSize(tween(180))
                     ) {
+                        if (presentation.discoveryLoading) {
+                            item(key = "product_discovery_loading") {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
+                                    Text("Searching product catalogues…", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                        if (presentation.discoveredProducts.isNotEmpty()) {
+                            item(key = "open_facts_heading") { CosteraSectionHeader("Products from Open Facts") }
+                            items(
+                                presentation.discoveredProducts,
+                                key = { "openfacts:${it.source.name}:${it.sourceId}" }
+                            ) { product ->
+                                DiscoveredProductCard(product) {
+                                    onDiscoveredProductSelected(product)
+                                }
+                            }
+                        }
+                        if (presentation.discoveryCatalogError != null) {
+                            item(key = "curated_discovery_error") {
+                                Text(
+                                    "Costera catalogue: ${presentation.discoveryCatalogError}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        if (presentation.discoveryProviders.any { it.errorMessage != null }) {
+                            val providerErrors = presentation.discoveryProviders.filter { it.errorMessage != null }
+                            item(key = "open_facts_partial_errors") {
+                                Text(
+                                    providerErrors.joinToString(" · ") { "${it.source.displayName}: ${it.errorMessage}" },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                         if (presentation.progress.isNotEmpty()) {
                             item(key = "provider_heading") { CosteraSectionHeader("Provider status") }
                             items(presentation.progress, key = { it.provider.id }) { status ->
@@ -396,13 +507,36 @@ fun SearchScreen(
                             }
                         }
                         if (groupedOffers.isNotEmpty()) {
-                            item(key = "offers_heading") { CosteraSectionHeader("Matched retailer offers") }
+                            item(key = "offers_heading") { CosteraSectionHeader("Exact product matches") }
                             items(groupedOffers, key = { group ->
                                 group.first().identity.let {
                                     "${it.barcode.orEmpty()}|${it.name}|${it.brand.orEmpty()}|${it.variant.orEmpty()}|${it.category.orEmpty()}|${it.quantity}|${it.unit}"
                                 }
                             }) { group ->
                                 RetailerOfferGroupCard(group)
+                            }
+                        }
+                        if (presentation.unverifiedOffers.isNotEmpty()) {
+                            item(key = "unverified_heading") {
+                                CosteraSectionHeader("Other listings · match not confirmed")
+                            }
+                            items(presentation.unverifiedOffers, key = { offer ->
+                                "unverified:${offer.retailerName}:${offer.identity.sourceProductId}:${offer.identity.name}:${offer.sellingPrice}"
+                            }) { offer ->
+                                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        RemoteProductImage(
+                                            imageUrl = offer.imageUrl,
+                                            contentDescription = offer.identity.name,
+                                            modifier = Modifier.fillMaxWidth().heightIn(max = 170.dp).clip(RoundedCornerShape(12.dp)),
+                                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                                        )
+                                        Text(offer.identity.name, style = MaterialTheme.typography.titleSmall)
+                                        Text(listOfNotNull(offer.identity.brand, offer.identity.packSizeDescription).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                                        Text("${offer.retailerName} · ${offer.sellingPrice?.let(::retailerCurrency) ?: "Price unavailable"}", style = MaterialTheme.typography.bodyMedium)
+                                        Text("Variant or pack could not be confirmed. Compare carefully.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                                    }
+                                }
                             }
                         }
                         if (presentation.products.isNotEmpty()) {
@@ -419,8 +553,12 @@ fun SearchScreen(
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(Icons.Default.Inventory2, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        RemoteProductImage(
+                                            imageUrl = product.imageUrl,
+                                            contentDescription = product.name,
+                                            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(10.dp))
+                                        )
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text(product.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                             Text(
                                                 listOf(product.brand, "${product.quantity} ${product.unit}", product.category)
@@ -434,7 +572,9 @@ fun SearchScreen(
                                 }
                             }
                         }
-                        if (!presentation.loading && groupedOffers.isEmpty() && presentation.products.isEmpty()) {
+                        if (!presentation.loading && !presentation.discoveryLoading && groupedOffers.isEmpty() &&
+                            presentation.unverifiedOffers.isEmpty() && presentation.products.isEmpty() &&
+                            presentation.discoveredProducts.isEmpty()) {
                             item(key = "no_results") {
                                 val failed = presentation.progress.any {
                                     it.state == RetailerProviderSearchState.FAILED
@@ -496,15 +636,29 @@ private fun RetailerOfferGroupCard(group: List<RetailerOffer>) {
             Modifier.fillMaxWidth().padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(identity.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            val identityDetails = listOfNotNull(
-                identity.brand?.takeIf(String::isNotBlank),
-                if (identity.quantity != null && !identity.unit.isNullOrBlank()) "${identity.quantity} ${identity.unit}" else null,
-                identity.variant?.takeIf(String::isNotBlank),
-                identity.barcode?.let { "Barcode $it" }
-            )
-            if (identityDetails.isNotEmpty()) {
-                Text(identityDetails.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RemoteProductImage(
+                    imageUrl = group.firstNotNullOfOrNull(RetailerOffer::imageUrl),
+                    contentDescription = identity.name,
+                    modifier = Modifier.size(width = 104.dp, height = 124.dp).clip(RoundedCornerShape(12.dp)),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(identity.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    val identityDetails = listOfNotNull(
+                        identity.brand?.takeIf(String::isNotBlank),
+                        if (identity.quantity != null && !identity.unit.isNullOrBlank()) "${identity.quantity} ${identity.unit}" else null,
+                        identity.variant?.takeIf(String::isNotBlank),
+                        identity.barcode?.let { "Barcode $it" }
+                    )
+                    if (identityDetails.isNotEmpty()) {
+                        Text(identityDetails.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
             RetailerOfferRanking.rankOffers(group).forEach { offer ->
                 val finalPayable = RetailerOfferCostCalculator.verifiedFinalPayable(offer)
@@ -563,7 +717,12 @@ private data class SearchPresentation(
     val searched: Boolean,
     val products: List<FirestoreProduct>,
     val offers: List<RetailerOffer>,
-    val progress: List<RetailerSearchProgress>
+    val unverifiedOffers: List<RetailerOffer>,
+    val progress: List<RetailerSearchProgress>,
+    val discoveredProducts: List<com.costera.app.data.DiscoveredProduct>,
+    val discoveryLoading: Boolean,
+    val discoveryProviders: List<com.costera.app.data.ProductDiscoveryProviderResult>,
+    val discoveryCatalogError: String?
 )
 
 @Composable

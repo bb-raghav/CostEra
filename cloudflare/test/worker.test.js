@@ -24,6 +24,27 @@ test("search normalizes genuine-shaped provider data and preserves partial failu
   } finally { globalThis.fetch = original; }
 });
 
+test("missing or null prices remain unavailable, never zero", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ data: {
+    failed_platforms: [], results: { BlinkIt: [
+      { id: "missing-price", name: "Milk", offer_price: null, mrp: null },
+      { id: "bad-price", name: "Milk", offer_price: "unknown", mrp: "unknown" }
+    ] }
+  }});
+  try {
+    const response = await worker.fetch(request("/api/search", {
+      query: "milk", latitude: 12.9, longitude: 77.6, platforms: ["BlinkIt"]
+    }), auth);
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.offers[0].price, null);
+    assert.equal(body.offers[0].mrp, null);
+    assert.equal(body.offers[1].price, null);
+    assert.equal(body.offers[1].mrp, null);
+  } finally { globalThis.fetch = original; }
+});
+
 test("eta endpoint maps result data", async () => {
   const original = globalThis.fetch;
   globalThis.fetch = async () => Response.json({ data: { results: [{ platform: "BlinkIt", eta: "9 mins", open: true, store_id: 7 }] } });

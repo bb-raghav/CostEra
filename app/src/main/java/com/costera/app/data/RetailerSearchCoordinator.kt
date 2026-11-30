@@ -64,6 +64,9 @@ class RetailerSearchCoordinator(
                         }
                     } ?: batch.offers
                     val identityMismatchCount = batch.offers.size - identityFilteredOffers.size
+                    val validUnverifiedOffers = batch.unverifiedOffers + batch.offers
+                        .filterNot { offer -> identityFilteredOffers.contains(offer) }
+                        .filter(RetailerOffer::isWellFormed)
                     val validOffers = identityFilteredOffers.filter(RetailerOffer::isWellFormed)
                     val invalidOfferCount = identityFilteredOffers.size - validOffers.size
                     val identityUnconfirmed = batch.identityMatchUnconfirmed || identityMismatchCount > 0
@@ -77,11 +80,12 @@ class RetailerSearchCoordinator(
                     }
                     val safeBatch = batch.copy(
                         offers = validOffers,
+                        unverifiedOffers = validUnverifiedOffers,
                         warnings = warnings,
                         identityMatchUnconfirmed = identityUnconfirmed
                     )
                     val state = when {
-                        warnings.isNotEmpty() && (validOffers.isNotEmpty() || batch.catalogProducts.isNotEmpty()) ->
+                        warnings.isNotEmpty() && (validOffers.isNotEmpty() || validUnverifiedOffers.isNotEmpty() || batch.catalogProducts.isNotEmpty()) ->
                             RetailerProviderSearchState.PARTIAL
                         warnings.isNotEmpty() -> RetailerProviderSearchState.FAILED
                         validOffers.isEmpty() && batch.catalogProducts.isEmpty() -> RetailerProviderSearchState.EMPTY
